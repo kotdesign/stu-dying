@@ -76,6 +76,18 @@
   .qrcard{border:1px dashed #999;border-radius:12px;padding:16px;text-align:center;break-inside:avoid}
   .qrcard img{width:180px;height:180px}
   @media print{.noprint{display:none} body{background:#fff}}
+  /* 座位螢幕（?screen=X）：沒有實體裝置的座位，用手機／平板當桌上螢幕 */
+  body.screen{background:#14111c;color:#f4eedc}
+  body.screen .wrap{max-width:none;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .scr{width:min(92vw,640px);text-align:center;font-family:ui-monospace,Menlo,monospace}
+  .scr .seatTag{font-size:16px;letter-spacing:.3em;color:#a99fc4}
+  .scr .title{font-size:clamp(28px,7vw,48px);letter-spacing:.2em;margin:10px 0 18px}
+  .scr .tiles{display:flex;gap:10px;justify-content:center;margin:10px 0 18px}
+  .scr .tile{background:#fbf6ee;color:#2b2238;font-size:clamp(48px,16vw,110px);font-weight:700;width:1.1em;border-radius:10px;line-height:1.25}
+  .scr .bar{height:14px;border:2px solid #cfc4ec;border-radius:4px;padding:2px;margin:14px auto 8px;max-width:520px}
+  .scr .bar i{display:block;height:100%;background:#e8e0f7;border-radius:2px}
+  .scr .hint{color:#cfc4ec;font-size:15px}
+  .scr .clock{font-size:clamp(56px,18vw,140px);letter-spacing:.06em}
 </style>
 </head>
 <body>
@@ -124,9 +136,9 @@ const db = getDatabase(app);
 const auth = getAuth(app);
 
 const params = new URLSearchParams(location.search);
-const MODE = params.has("seat") ? "seat" : params.has("board") ? "board"
+const MODE = params.has("screen") ? "screen" : params.has("seat") ? "seat" : params.has("board") ? "board"
            : params.has("admin") ? "admin" : params.has("qr") ? "qr" : "map";
-const SEAT_PARAM = (params.get("seat") || "").toUpperCase();
+const SEAT_PARAM = (params.get("seat") || params.get("screen") || "").toUpperCase();
 const BASE_URL = location.origin + location.pathname;
 
 let uid = null;
@@ -148,11 +160,19 @@ function stateOf(id) {
   const offline = def.real && (!dev.updated || now() - dev.updated > OFFLINE_AFTER_MS);
   const holdActive = hold && hold.until > now();
   let st = "empty";
-  if (dev.occupied) st = dev.away ? "away" : "used";
-  else if (holdActive) st = "held";
-  return { st, offline, hold: holdActive ? hold : null, dev };
+  const awayLeft = dev.away && dev.awayUntil ? dev.awayUntil - now() : null;   // 暫離還剩多久要回來
+  if (dev.occupied) st = dev.away ? (awayLeft !== null && awayLeft <= 0 ? "empty" : "away") : "used";
+  if (st === "empty" && holdActive) st = "held";
+  return { st, offline, hold: holdActive ? hold : null, dev, awayLeft };
 }
 const LABEL = { empty:"空位", held:"保留中", used:"使用中", away:"暫離" };
+const AWAY_MAX_MINUTES = 60;          // 暫離最多一小時（跟 Processing 的 BRB_MAX_MIN 一樣）
+// 座位標籤：暫離時加上倒數，例如「暫離 23:15」
+function labelOf(id) {
+  const { st, awayLeft } = stateOf(id);
+  if (st === "away" && awayLeft !== null) return `暫離 ${fmt(awayLeft)}`;
+  return LABEL[st];
+}
 const countEmpty = () => allSeats.filter(s => stateOf(s.id).st === "empty").length;
 const fmt = (ms) => { const t = Math.max(0, Math.ceil(ms/1000)); return `${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`; };
 const qrImg = (text, cell=6) => { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createDataURL(cell, 8); };
@@ -166,7 +186,10 @@ async function holdSeat(id) {
   const until = now() + HOLD_MINUTES * 60000;
   const res = await runTransaction(ref(db, `seats/${id}/hold`), cur => {
     if (cur && cur.until > now()) return;            // 已被別人保留 → 放棄
-    return { by: uid, until, code };
+    const h = { by: uid, until, code };
+    // 沒有實體裝置的座位：由網站模擬桌上螢幕，直接產生報到碼（在 ?screen=座位 顯示）
+    if (!(allSeats.find(x => x.id === id) || {}).real) h.desk = String(Math.floor(1000 + Math.random() * 9000));
+    return h;
   });
   if (!res.committed) { alert("這個位子剛剛被保留了，換一個吧。"); return; }
   await set(ref(db, `holds/${uid}`), { seat: id, until, code });
@@ -188,6 +211,10 @@ async function checkIn(id, deskInput) {
   await set(ref(db, `seats/${id}/checkin`), { until: hold.until, by: uid, at: serverTimestamp() });
   await remove(ref(db, `seats/${id}/hold`));
   await remove(ref(db, `holds/${hold.by}`));
+  if (!(allSeats.find(x => x.id === id) || {}).real) {        // 模擬座位：報到成功就當作開始使用
+    await set(ref(db, `seats/${id}/device`), { occupied: true, away: false,
+      room: ROOM_LIST[Math.floor(Math.random() * ROOM_LIST.length)], updated: serverTimestamp() });
+  }
   return "ok";
 }
 const CHECKIN_MSG = {
@@ -238,7 +265,7 @@ function renderMap() {
     const { st, offline } = stateOf(def.id);
     const mine = myHold && myHold.seat === def.id && myHold.until > now();
     return `<div class="seat ${st} ${mine ? "mine" : ""}" data-id="${def.id}">
-      <span class="id">${def.id}</span>${mine ? "你的保留" : LABEL[st]}
+      <span class="id">${def.id}</span>${mine ? "你的保留" : labelOf(def.id)}
       ${offline ? `<span class="off">裝置離線</span>` : ""}</div>`;
   }).join("");
   const box = $("#myHold");
@@ -297,7 +324,8 @@ function seatView() {
 }
 function renderSeat() {
   const { st, hold, offline } = stateOf(SEAT_PARAM);
-  $("#seatStatus").innerHTML = `<div class="count"><b style="color:var(--${st === "used" ? "used" : st})">${LABEL[st]}</b></div>
+  $("#seatStatus").innerHTML = `<div class="count"><b style="color:var(--${st === "used" ? "used" : st})">${labelOf(SEAT_PARAM)}</b></div>
+    ${st === "away" ? `<p class="muted">暫離最多 ${AWAY_MAX_MINUTES} 分鐘，時間到沒回來，位子會釋放給其他人。</p>` : ""}
     ${hold ? `<p class="muted">保留到 ${fmt(hold.until - now())} 後</p>` : ""}
     ${offline ? `<p class="warn">裝置目前離線</p>` : ""}`;
   // 依狀態決定要顯示哪個面板（只有狀態改變時才重畫，才不會打斷輸入）
@@ -357,7 +385,7 @@ function renderBoard() {
   $("#grid").innerHTML = SEATS.map(def => {
     if (!def) return `<div class="aisle"></div>`;
     const { st, offline, hold } = stateOf(def.id);
-    return `<div class="seat ${st}"><span class="id">${def.id}</span>${LABEL[st]}
+    return `<div class="seat ${st}"><span class="id">${def.id}</span>${labelOf(def.id)}
       ${hold ? ` ${fmt(hold.until - now())}` : ""}${offline ? `<span class="off">裝置離線</span>` : ""}</div>`;
   }).join("");
 }
@@ -372,8 +400,8 @@ function adminView() {
     const b = e.target.closest("button"); if (!b) return;
     const id = b.dataset.id, act = b.dataset.act;
     const path = `seats/${id}/device`;
-    if (act === "used") await update(ref(db, path), { occupied: true, away: false, updated: serverTimestamp() });
-    if (act === "away") await update(ref(db, path), { occupied: true, away: true, updated: serverTimestamp() });
+    if (act === "used") await update(ref(db, path), { occupied: true, away: false, awayUntil: null, updated: serverTimestamp() });
+    if (act === "away") await update(ref(db, path), { occupied: true, away: true, awayUntil: now() + AWAY_MAX_MINUTES * 60000, updated: serverTimestamp() });
     if (act === "empty") await update(ref(db, path), { occupied: false, away: false, updated: serverTimestamp() });
     if (act === "unhold") await remove(ref(db, `seats/${id}/hold`));
   };
@@ -390,7 +418,7 @@ function adminView() {
 function renderAdmin() {
   $("#seatTable").innerHTML = `<tr><th>座位</th><th>狀態</th><th></th></tr>` + allSeats.map(s => {
     const { st, offline } = stateOf(s.id);
-    return `<tr><td>${s.id}${s.real ? "（實體）" : ""}</td><td>${LABEL[st]}${offline ? "・離線" : ""}</td><td>
+    return `<tr><td>${s.id}${s.real ? "（實體）" : ""}</td><td>${labelOf(s.id)}${offline ? "・離線" : ""}</td><td>
       <button class="btn ghost small" data-id="${s.id}" data-act="used">坐下</button>
       <button class="btn ghost small" data-id="${s.id}" data-act="away">暫離</button>
       <button class="btn ghost small" data-id="${s.id}" data-act="empty">離開</button>
@@ -415,8 +443,40 @@ function qrView() {
 }
 
 // ================= 啟動 =================
-const RENDER = { map: renderMap, seat: renderSeat, board: renderBoard, admin: renderAdmin, qr: () => {} };
-const VIEW = { map: mapView, seat: seatView, board: boardView, admin: adminView, qr: qrView };
+// ================= 畫面：座位螢幕（?screen=X） =================
+//  假設每個座位都有一塊桌上螢幕：A 是 Processing；其他座位用手機／平板打開這頁當螢幕
+//  有人保留 → 顯示報到碼＋15 分鐘時間條；使用中／暫離倒數／空位時鐘
+function screenView() {
+  document.body.classList.add("screen");
+  $("#app").innerHTML = `<div class="scr" id="scr"></div>`;
+}
+function renderScreen() {
+  if (!allSeats.find(s => s.id === SEAT_PARAM)) { $("#scr").innerHTML = `<p>找不到 ${esc(SEAT_PARAM)} 號位。</p>`; return; }
+  const { st, hold, dev, awayLeft } = stateOf(SEAT_PARAM);
+  const tag = `<div class="seatTag">SEAT ${SEAT_PARAM}</div>`;
+  let html;
+  if (st === "held" && hold) {
+    const left = hold.until - now(), f = Math.max(0, Math.min(1, left / (HOLD_MINUTES * 60000)));
+    const code = String(hold.desk || "····");
+    html = `${tag}<div class="title">CHECK IN</div><div class="hint">在你的手機輸入報到碼</div>
+      <div class="tiles">${[...code].map(c => `<span class="tile">${esc(c)}</span>`).join("")}</div>
+      <div class="bar"><i style="width:${f * 100}%"></i></div><div class="hint">${fmt(left)}</div>`;
+  } else if (st === "used") {
+    const name = Number.isInteger(dev.room) ? ROOM_NAMES[dev.room] : "";
+    html = `${tag}<div class="title">IN SESSION</div><div class="hint">${esc(name)}</div>`;
+  } else if (st === "away") {
+    const f = awayLeft !== null ? Math.max(0, Math.min(1, awayLeft / (AWAY_MAX_MINUTES * 60000))) : 1;
+    html = `${tag}<div class="title">BRB</div><div class="clock">${awayLeft !== null ? fmt(awayLeft) : "--:--"}</div>
+      <div class="bar"><i style="width:${f * 100}%"></i></div><div class="hint">暫離中，時間到沒回來會釋放座位</div>`;
+  } else {
+    const d = new Date();
+    html = `${tag}<div class="clock">${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</div>`;
+  }
+  $("#scr").innerHTML = html;
+}
+
+const RENDER = { map: renderMap, screen: renderScreen, seat: renderSeat, board: renderBoard, admin: renderAdmin, qr: () => {} };
+const VIEW = { map: mapView, screen: screenView, seat: seatView, board: boardView, admin: adminView, qr: qrView };
 let ready = false;
 function render() { if (ready) RENDER[MODE](); }
 
