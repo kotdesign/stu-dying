@@ -177,14 +177,26 @@ async function cancelHold() {
   await remove(ref(db, `seats/${myHold.seat}/hold`));
   await remove(ref(db, `holds/${uid}`));
 }
-async function checkIn(id, codeInput) {
+// 報到：只有保留的那支手機能報到，而且要輸入桌上裝置螢幕顯示的 4 位數報到碼（hold.desk）
+// 成功後寫入 seats/{id}/checkin，Processing 看到就直接進房間
+async function checkIn(id, deskInput) {
   const { hold } = stateOf(id);
   if (!hold) return "notHeld";
-  if (hold.by !== uid && hold.code !== codeInput) return "wrong";
+  if (hold.by !== uid) return "notMine";
+  if (!hold.desk) return "noDevice";
+  if (String(deskInput || "").trim() !== String(hold.desk)) return "wrong";
+  await set(ref(db, `seats/${id}/checkin`), { until: hold.until, by: uid, at: serverTimestamp() });
   await remove(ref(db, `seats/${id}/hold`));
   await remove(ref(db, `holds/${hold.by}`));
   return "ok";
 }
+const CHECKIN_MSG = {
+  ok: "報到成功！桌上的房間正在打開，祝你讀書順利。",
+  wrong: "報到碼不對，請再看一次桌上螢幕的 4 個數字。",
+  notMine: "只有保留這個位子的手機可以報到。",
+  noDevice: "桌上的裝置還沒顯示報到碼，請稍等幾秒再試。",
+  notHeld: "這個位子目前沒有保留。"
+};
 
 // ---------- 收集房間 ----------
 async function collectRoom(id) {
@@ -231,15 +243,30 @@ function renderMap() {
   }).join("");
   const box = $("#myHold");
   if (myHold && myHold.until > now()) {
-    const seatSt = stateOf(myHold.seat);
-    box.innerHTML = `<div class="card banner">
-      <div>已幫你保留 <b>${myHold.seat}</b> 號位，剩下 <b>${fmt(myHold.until - now())}</b></div>
-      <div class="muted" style="color:#6b4a0e;margin:6px 0 10px">到了以後坐下，掃座位上的 QR code 報到。換手機的話，輸入報到碼：</div>
-      <div class="code">${myHold.code}</div>
-      ${seatSt.st === "used" ? `<p class="warn">有人坐在你的位子上了，可以另選一個空位。</p>` : ""}
-      <button class="btn ghost small" id="cancelBtn" style="margin-top:10px">取消保留</button></div>`;
-    $("#cancelBtn").onclick = cancelHold;
-  } else box.innerHTML = "";
+    const key = myHold.seat + ":" + myHold.until;
+    if (box.dataset.key !== key) {               // 只在新的保留時重畫，才不會打斷輸入
+      box.dataset.key = key;
+      box.innerHTML = `<div class="card banner">
+        <div>已幫你保留 <b>${myHold.seat}</b> 號位，剩下 <b id="holdLeft"></b></div>
+        <div class="muted" style="color:#6b4a0e;margin:6px 0 10px">到了以後，輸入桌上螢幕顯示的 4 位數報到碼：</div>
+        <input id="deskIn" class="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····" style="width:100%;text-align:center">
+        <button class="btn" id="ciBtn" style="margin-top:10px">報到</button>
+        <div id="ciMsg"></div><div id="usedWarn"></div>
+        <button class="btn ghost small" id="cancelBtn" style="margin-top:10px">取消保留</button></div>`;
+      $("#cancelBtn").onclick = cancelHold;
+      const go = async () => {
+        $("#ciBtn").disabled = true;
+        const r = await checkIn(myHold.seat, $("#deskIn").value);
+        $("#ciBtn").disabled = false;
+        $("#ciMsg").innerHTML = `<p class="${r === "ok" ? "muted" : "warn"}">${CHECKIN_MSG[r]}</p>`;
+        if (r === "ok") { box.dataset.key = ""; box.innerHTML = `<div class="card ok">${CHECKIN_MSG.ok}</div>`; setTimeout(() => { if (!myHold) box.innerHTML = ""; }, 6000); }
+      };
+      $("#ciBtn").onclick = go;
+      $("#deskIn").addEventListener("input", e => { if (e.target.value.trim().length === 4) go(); });   // 輸入滿 4 碼就自動報到
+    }
+    $("#holdLeft").textContent = fmt(myHold.until - now());
+    $("#usedWarn").innerHTML = stateOf(myHold.seat).st === "used" ? `<p class="warn">有人坐在你的位子上了，可以另選一個空位。</p>` : "";
+  } else if (box.dataset.key) { box.dataset.key = ""; box.innerHTML = ""; }
 }
 function openSheet(id) {
   const { st } = stateOf(id);
@@ -279,14 +306,13 @@ function renderSeat() {
   seatPanel = key;
   const p = $("#panel");
   if (key === "myhold") {
-    p.innerHTML = `<div class="card"><p>這是你保留的位子。坐下以後按報到。</p><button class="btn" id="ciBtn">報到</button></div>`;
-    $("#ciBtn").onclick = async () => showResult(await checkIn(SEAT_PARAM));
+    p.innerHTML = `<div class="card"><p>這是你保留的位子。輸入桌上螢幕顯示的 4 位數報到碼：</p>
+      <input id="codeIn" class="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····" style="width:100%;text-align:center">
+      <button class="btn" id="ciBtn" style="margin-top:10px">報到</button></div>`;
+    $("#ciBtn").onclick = async () => showResult(await checkIn(SEAT_PARAM, $("#codeIn").value));
   } else if (key === "otherhold") {
-    p.innerHTML = `<div class="card"><p>這個位子已被保留。如果是你保留的（換了手機），請輸入報到碼：</p>
-      <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="4 位數報到碼">
-      <button class="btn" id="ciBtn" style="margin-top:10px">報到</button>
-      <p class="muted">不是你保留的？<a href="${BASE_URL}">看看其他空位</a></p></div>`;
-    $("#ciBtn").onclick = async () => showResult(await checkIn(SEAT_PARAM, $("#codeIn").value.trim()));
+    p.innerHTML = `<div class="card"><p>這個位子已被保留，只有保留的人可以報到。</p>
+      <p class="muted"><a href="${BASE_URL}">看看其他空位</a></p></div>`;
   } else {
     p.innerHTML = `
       <div class="card"><p><b>要離開了嗎？</b>收集今天陪你讀書的房間。</p>
@@ -313,9 +339,8 @@ function renderSeat() {
 }
 function showResult(r) {
   const p = $("#panel");
-  if (r === "ok") { seatPanel = "done"; p.innerHTML = `<div class="card ok">報到成功，祝你讀書順利。</div>`; }
-  else if (r === "wrong") alert("報到碼不正確。");
-  else alert("這個位子目前沒有保留。");
+  if (r === "ok") { seatPanel = "done"; p.innerHTML = `<div class="card ok">${CHECKIN_MSG.ok}</div>`; }
+  else alert(CHECKIN_MSG[r] || CHECKIN_MSG.notHeld);
 }
 
 // ================= 畫面：看板（iPad，?board） =================
