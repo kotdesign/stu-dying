@@ -164,9 +164,11 @@
   .knote{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.6}
 
   /* ============ 03 全景：星空下的小鎮 ============ */
-  #map{height:100vh;position:relative;overflow:hidden}
+  #map{height:100vh;position:relative;overflow:visible}
+  main{overflow-x:clip}
+  .dust{position:absolute;inset:0;width:100%;height:100%;z-index:7;opacity:0;pointer-events:none;image-rendering:pixelated}
   /* 整個網站共用的一片星空（固定在最後面）：紙張打開、全景、巡房、晚安的窗外都是同一片 */
-  #skyFix{position:fixed;left:0;top:0;width:100vw;height:118vh;z-index:0;display:block;image-rendering:pixelated;pointer-events:none;will-change:transform}
+  #skyFix{position:fixed;left:-30vw;top:-40vh;width:190vw;height:200vh;z-index:0;display:block;image-rendering:pixelated;pointer-events:none;will-change:transform}
   body.world #stage{display:none}
   .mapwrap{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center}
   #mapCv{display:block;image-rendering:pixelated}
@@ -2793,7 +2795,7 @@ function worldView() {
     <div class="machine" id="machine"><div class="paper" id="paper"><div class="ptext" id="ptext"></div></div><canvas id="twCv"></canvas></div>
     <canvas id="fgCv"></canvas>
     <div class="scrollhint">SCROLL ↓</div>
-    <div class="paperFull" id="paperFull"><div class="ptext" id="ptext2">Hello World!<br>歡迎回家！</div></div>
+    <div class="paperFull" id="paperFull"><div class="ptext" id="ptext2">Hello World!<br>歡迎回家！</div></div><canvas id="dust" class="dust"></canvas>
   </div></section>
 
   <section id="map">
@@ -2881,7 +2883,7 @@ function setupWorld() {
     drawTypewriter(tw, t); drawTypewriter(tw2, t); drawTypewriter(tw3, t); drawFg(fg, t);
     const dxt = $("#dexTw"); if (dxt) drawTypewriter(dxt, t);
     roomBudget = 1;
-    drawMap(t); drawTour(t); drawGlobe(t);
+    mapEnter(); drawMap(t); drawTour(t); drawGlobe(t);
     if (bookOpen && t - bookAt > 1 / 15) { drawBook(t); bookAt = t; }
     if (revealCv && t - (revealCv.at || 0) > 1 / 12) { drawRoom(revealCv.cv, revealCv.room, "used", t); revealCv.at = t; }
     requestAnimationFrame(loop);
@@ -2906,15 +2908,7 @@ function setupWorld() {
   const machineShift = () => { const r = $("#paper").getBoundingClientRect(), m = $("#machine").getBoundingClientRect();
     return { x: innerWidth / 2 - (r.left + r.width / 2), y: innerHeight / 2 - (r.top + r.height / 2), ox: ((r.left + r.width / 2 - m.left) / m.width * 100) + "%", oy: ((r.top + r.height / 2 - m.top) / m.height * 100) + "%" }; };
   let ms0 = null;
-  // 紙張打開成一扇「房間形狀」的窗：六角形的洞從紙的中間長大，後面就是星空
-  const gate = { r: 0 };
-  const hexHole = () => {
-    const pf = $("#paperFull"), W = innerWidth, H = innerHeight;
-    if (gate.r <= .001) { pf.style.clipPath = "inset(0px 0px 0px 0px)"; return; }
-    const R = gate.r * Math.hypot(W, H) * .62, cx = W / 2, cy = H / 2, q = (v) => Math.round(v / 4) * 4;
-    const pts = [-90, -30, 30, 90, 150, 210].map(a => [q(cx + Math.cos(a * Math.PI / 180) * R), q(cy + Math.sin(a * Math.PI / 180) * R * .92)]);
-    pf.style.clipPath = `path(evenodd, "M-10 -10H${W + 10}V${H + 10}H-10Z M${pts.map(p => p.join(" ")).join(" L")}Z")`;
-  };
+  const dust = { p: 0 };
   const intro = gsap.timeline({ defaults: { ease: "power2.inOut" }, scrollTrigger: { trigger: "#intro", start: "top top", end: "+=240%", pin: true, scrub: .6, invalidateOnRefresh: true,
     onRefreshInit: () => { ms0 = null; } } });
   intro
@@ -2927,18 +2921,18 @@ function setupWorld() {
     .set("#paperFull", { opacity: 1, clipPath: paperBox }, .28)
     .fromTo("#ptext2", { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .14, ease: "power2.out" }, .3)
     .to("#paperFull", { clipPath: "inset(0px 0px 0px 0px)", duration: .2 }, .28)
-    .set(".scene > :not(#paperFull)", { opacity: 0 }, .5)
+    .set(".scene > :not(#paperFull):not(#dust)", { opacity: 0 }, .5)
     .set("#intro .scene", { backgroundColor: "rgba(36,28,34,0)" }, .5)
-    // 紙打開成窗，看到星空
-    .to("#ptext2", { scale: 1.5, opacity: 0, duration: .2, ease: "power2.in" }, .64)
-    .to(gate, { r: 1.02, duration: .3, ease: "power2.in", onUpdate: hexHole }, .66)
-    .set("#paperFull", { opacity: 0 }, .97);
+    // 紙散成像素顆粒：字先飄起來，紙從字的地方散開，露出後面的星空
+    .set("#dust", { opacity: 1 }, .6)
+    .set("#paperFull", { opacity: 0 }, .6)
+    .to(dust, { p: 1.15, duration: .36, ease: "power1.inOut", onUpdate: () => drawDust(dust.p) }, .6)
+    .set("#dust", { opacity: 0 }, .98);
   // 星空跟著捲動慢慢往上（遠景視差）
   gsap.to("#skyFix", { y: () => -innerHeight * .18, ease: "none", scrollTrigger: { trigger: "main", start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true } });
 
   // 03 全景：從夜空裡浮上來
   fitMap();
-  gsap.fromTo("#mapWrap", { opacity: 0, y: () => innerHeight * .25 }, { opacity: 1, y: 0, ease: "power2.out", scrollTrigger: { trigger: "#map", start: "top bottom", end: "top top", scrub: .6, invalidateOnRefresh: true } });
   ScrollTrigger.create({ trigger: "#map", start: "top top", end: "+=100%", pin: true });
   // 04 橫向巡房：直向捲動轉成橫向，一間一間停
   const nT = SEATS.length;
@@ -3098,16 +3092,22 @@ function fitMap() {
   mapLayout();
   cv.width = MAPV.W; cv.height = MAPV.H;
   cv.style.width = Math.round(MAPV.W * MAPV.scale) + "px"; cv.style.height = Math.round(MAPV.H * MAPV.scale) + "px";
-  const sk = $("#skyFix"); if (sk) drawSky(sk, Math.ceil(innerWidth / 3), Math.ceil(innerHeight * 1.18 / 3), .82, -.08, 3);
+  const sk = $("#skyFix");
+  if (sk) {   // 比畫面大的一片天（左右多 30%、上下多 40%），轉動時角落才不會空；北極星仍在畫面右上方外面
+    const w = Math.ceil(innerWidth * 1.9 / 3), h = Math.ceil(innerHeight * 2 / 3), fx = 1.12 / 1.9;
+    drawSky(sk, w, h, fx, .153, 3, { ys: 2 / 1.18, y0: -.4 / 1.18, rw: w / 1.9 });
+    gsap.set(sk, { transformOrigin: `${innerWidth * 1.9 * fx}px ${innerHeight * 2 * .153}px` });
+    DUST.ready = false;
+  }
 }
 // 像素夜空＋星軌（一圈一圈繞著畫面外的北極星）
-function drawSky(cv, w, h, fx, fy, seed) {
+function drawSky(cv, w, h, fx, fy, seed, opt = {}) {
   cv.width = w; cv.height = h;
   const c = cv.getContext("2d"), img = c.createImageData(w, h), d = img.data, cx = w * fx, cy = h * fy;
   let s = seed * 9973 + 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const tones = [[7, 28, 40], [11, 38, 51], [15, 49, 64], [20, 59, 75], [26, 71, 87], [32, 82, 98]], B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const t = (y / h) * .85 + (1 - Math.hypot(x - cx, y - cy) / (w * 1.6)) * .25;
+    const t = ((y / h) * (opt.ys || 1) + (opt.y0 || 0)) * .85 + (1 - Math.hypot(x - cx, y - cy) / ((opt.rw || w) * 1.6)) * .25;
     const i = Math.max(0, Math.min(5, Math.floor(t * 5.2 + B[(x & 3) + ((y & 3) << 2)] / 16 - .5))), o = (y * w + x) * 4;
     d[o] = tones[i][0]; d[o + 1] = tones[i][1]; d[o + 2] = tones[i][2]; d[o + 3] = 255;
   }
@@ -3342,6 +3342,99 @@ function nightCards() {
   const seen = new Set(), pick = []; for (const r of list) { if (!seen.has(r.room)) { seen.add(r.room); pick.push(r.room); } if (pick.length === 3) break; }
   box.innerHTML = pick.reverse().map((r, i) => `<div style="transform:rotate(${[-10, 6, -2][i]}deg)"><canvas data-r="${r}"></canvas></div>`).join("");
   box.querySelectorAll("canvas").forEach(cv => drawRoom(cv, +cv.dataset.r, "used", 0));
+}
+
+// =====================================================================
+//  紙 → 星空：紙從字的地方散成像素顆粒，字的墨點往上飄、淡進夜空
+//  （跟著捲動畫，p 從 0 到 1.15；同一個 p 永遠畫出同一張圖，往回捲也對）
+// =====================================================================
+const DUST = { ready: false, C: 6 };
+const DB4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
+function dustSetup() {
+  const cv = $("#dust"), W = innerWidth, H = innerHeight, C = DUST.C, GW = Math.ceil(W / C), GH = Math.ceil(H / C);
+  cv.width = W; cv.height = H;
+  // 把紙上的字照 DOM 的位置畫一份（字縮放到一半時也算回原本大小）
+  const tl = document.createElement("canvas"); tl.width = W; tl.height = H; const tc = tl.getContext("2d");
+  const el = $("#ptext2"), cs = getComputedStyle(el), r = el.getBoundingClientRect(), sc = +gsap.getProperty(el, "scale") || 1;
+  const w0 = r.width / sc, h0 = r.height / sc, left = r.left + r.width / 2 - w0 / 2, top = r.top + r.height / 2 - h0 / 2;
+  const fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight) || fs * 1.7;
+  tc.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`; tc.fillStyle = cs.color; tc.textBaseline = "middle";
+  ["Hello World!", "歡迎回家！"].forEach((s, i) => tc.fillText(s, left, top + lh * (i + .5)));
+  const td = tc.getImageData(0, 0, W, H).data;
+  const ink = new Uint8Array(GW * GH); let sx = 0, sy = 0, n = 0;
+  for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+    let c = 0;
+    for (let y = gy * C; y < Math.min(H, gy * C + C); y += 2) for (let x = gx * C; x < Math.min(W, gx * C + C); x += 2) if (td[(y * W + x) * 4 + 3] > 110) c++;
+    if (c >= 2) { ink[gy * GW + gx] = 1; sx += gx; sy += gy; n++; }
+  }
+  const cx = n ? sx / n : GW / 2, cy = n ? sy / n : GH / 2;
+  // 從字的中心往外、邊緣不規則（低頻雜訊）＋一點點 Bayer 網點
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const NW = Math.ceil(GW / 12) + 2, NH = Math.ceil(GH / 12) + 2, nz = Array.from({ length: NW * NH }, rnd);
+  const smooth = (x, y) => { const fx = x / 12, fy = y / 12, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy, s = (a) => a * a * (3 - 2 * a);
+    const a = nz[iy * NW + ix], b = nz[iy * NW + ix + 1], c = nz[(iy + 1) * NW + ix], d = nz[(iy + 1) * NW + ix + 1];
+    return (a + (b - a) * s(u)) * (1 - s(v)) + (c + (d - c) * s(u)) * s(v); };
+  const thr = new Float32Array(GW * GH); let dmax = 0, dmin = 1e9;
+  for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { const v = Math.hypot(gx - cx, gy - cy); thr[gy * GW + gx] = v; dmax = Math.max(dmax, v); }
+  for (let i = 0; i < thr.length; i++) { const gx = i % GW, gy = (i / GW) | 0; thr[i] = thr[i] / dmax + (smooth(gx, gy) - .5) * .22; dmin = Math.min(dmin, thr[i]); }
+  let dmx = 0; for (let i = 0; i < thr.length; i++) dmx = Math.max(dmx, thr[i] - dmin);
+  for (let i = 0; i < thr.length; i++) { const gx = i % GW, gy = (i / GW) | 0; thr[i] = .86 * (thr[i] - dmin) / dmx + .14 * DB4[(gy & 3) * 4 + (gx & 3)]; }
+  const inks = [];
+  for (let i = 0; i < ink.length; i++) if (ink[i]) inks.push({ x: i % GW, y: (i / GW) | 0, t0: thr[i] * .35, r1: rnd(), r2: rnd(), keep: rnd() < .14 });
+  const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const hole = mk(GW, GH), lift = mk(GW, GH), tmp = mk(W, H);
+  Object.assign(DUST, { ready: true, W, H, GW, GH, cx, cy, thr, ink, inks, tl, hole, lift, tmp,
+    hImg: hole.getContext("2d").createImageData(GW, GH), lImg: lift.getContext("2d").createImageData(GW, GH) });
+}
+function drawDust(p) {
+  if (!DUST.ready) dustSetup();
+  const D = DUST, { W, H, GW, GH, C, thr, ink } = D, ctx = $("#dust").getContext("2d");
+  const eo = (x) => 1 - Math.pow(1 - x, 3), hd = D.hImg.data, ld = D.lImg.data;
+  for (let i = 0; i < thr.length; i++) { hd[i * 4 + 3] = thr[i] < p ? 255 : 0; ld[i * 4 + 3] = ink[i] && thr[i] * .35 < p ? 255 : 0; }
+  D.hole.getContext("2d").putImageData(D.hImg, 0, 0); D.lift.getContext("2d").putImageData(D.lImg, 0, 0);
+  // 1. 紙＋還沒飄走的字
+  const tc = D.tmp.getContext("2d"); tc.globalCompositeOperation = "source-over"; tc.clearRect(0, 0, W, H); tc.drawImage(D.tl, 0, 0);
+  tc.globalCompositeOperation = "destination-out"; tc.imageSmoothingEnabled = false; tc.drawImage(D.lift, 0, 0, GW * C, GH * C);
+  ctx.globalCompositeOperation = "source-over"; ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#F6F0E2"; ctx.fillRect(0, 0, W, H); ctx.drawImage(D.tmp, 0, 0);
+  // 2. 散掉的格子挖空，看到後面的星空
+  ctx.globalCompositeOperation = "destination-out"; ctx.drawImage(D.hole, 0, 0, GW * C, GH * C);
+  ctx.globalCompositeOperation = "source-over";
+  // 3. 剛散開的紙屑：往外、往上飄，變小、淡掉
+  const WIN = .3;
+  for (let i = 0; i < thr.length; i++) {
+    const k = (p - thr[i]) / WIN; if (k <= 0 || k >= 1 || ink[i]) continue;
+    const gx = i % GW, gy = (i / GW) | 0, ke = eo(k), vx = gx - D.cx, vy = gy - D.cy, L = Math.hypot(vx, vy) + 1e-6;
+    const X = gx * C + C / 2 + vx / L * 46 * ke + Math.sin((gx * 13 + gy * 7) % 6.28 + k * 3) * 4 * k, Y = gy * C + C / 2 + vy / L * 30 * ke - 34 * ke;
+    const s = Math.max(1, Math.round(C * (1 - ke) * .9)), a = Math.pow(1 - k, 1.3);
+    ctx.fillStyle = `rgba(246,240,226,${(Math.round(a * 8) / 8).toFixed(3)})`; ctx.fillRect(Math.round(X - s / 2), Math.round(Y - s / 2), s, s);
+  }
+  // 4. 字的墨點往上飄，顏色從墨色變成星星的米白，最後淡進夜空
+  for (const g of D.inks) {
+    if (p < g.t0) continue;
+    const k = Math.min(1, (p - g.t0) / .6), k2 = eo(k);
+    const X = g.x * C + C / 2 + (g.r1 - .5) * 260 * k2 + Math.sin(g.r1 * 6.28 + k * 2.2) * 8 * k2, Y = g.y * C + C / 2 - (90 + g.r2 * 330) * k2;
+    let a = g.keep ? 1 : Math.max(0, 1 - Math.max(0, k - .45) / .55);
+    if (g.keep && p > 1) a = Math.max(0, 1 - (p - 1) / .15);
+    if (a <= 0) continue;
+    let s = Math.max(2, Math.round(C * (1 - k2) + 2 * k2)); if (g.keep && k >= 1) s = g.r2 < .75 ? 2 : 3;
+    const col = [58 + (255 - 58) * k2, 47 + (243 - 47) * k2, 42 + (214 - 42) * k2].map(Math.round);
+    ctx.fillStyle = `rgba(${col},${(Math.round(a * 8) / 8).toFixed(3)})`; ctx.fillRect(Math.round(X - s / 2), Math.round(Y - s / 2), s, s);
+  }
+}
+// =====================================================================
+//  小鎮沿著星軌轉進來：整片小鎮繞著星軌的中心（畫面右上方外面）旋轉，越接近越慢，最後擺正
+// =====================================================================
+const ENTER = { sm: 0 };
+function mapEnter() {
+  const sec = $("#map"), wrap = $("#mapWrap"); if (!sec || !wrap) return;
+  const top = sec.getBoundingClientRect().top, raw = Math.max(0, Math.min(1, 1 - top / innerHeight));
+  ENTER.sm += (raw - ENTER.sm) * .12; if (Math.abs(raw - ENTER.sm) < .0005) ENTER.sm = raw;
+  const e = 1 - Math.pow(1 - ENTER.sm, 3), px = innerWidth * .82, py = -innerHeight * .094;
+  wrap.style.transformOrigin = `${px}px ${py}px`;
+  wrap.style.transform = `translateY(${(-Math.max(0, top)).toFixed(1)}px) rotate(${(-38 * (1 - e)).toFixed(3)}deg)`;
+  wrap.style.opacity = Math.min(1, ENTER.sm * 2.2).toFixed(3);
+  gsap.set("#skyFix", { rotation: 10 * e });
 }
 
 // ---------- 座位懸停卡 ----------
