@@ -160,13 +160,15 @@ function stateOf(id) {
   const offline = def.real && (!dev.updated || now() - dev.updated > OFFLINE_AFTER_MS);
   const holdActive = hold && hold.until > now();
   let st = "empty";
-  const awayLeft = dev.away && dev.awayUntil ? dev.awayUntil - now() : null;   // 暫離還剩多久要回來
-  if (dev.occupied) st = dev.away ? (awayLeft !== null && awayLeft <= 0 ? "empty" : "away") : "used";
+  const realLeft = dev.away && dev.awayUntil ? dev.awayUntil - now() : null;   // 真實時間還剩多久
+  // 顯示的倒數跟桌上裝置一樣（Processing 用「1 秒 = 1 分鐘」展示時，awayScale = 60）
+  const awayLeft = realLeft === null ? null : realLeft * (dev.awayScale || 1);
+  if (dev.occupied) st = dev.away ? (realLeft !== null && realLeft <= 0 ? "empty" : "away") : "used";
   if (st === "empty" && holdActive) st = "held";
   return { st, offline, hold: holdActive ? hold : null, dev, awayLeft };
 }
 const LABEL = { empty:"空位", held:"保留中", used:"使用中", away:"暫離" };
-const AWAY_MAX_MINUTES = 60;          // 暫離最多一小時（跟 Processing 的 BRB_MAX_MIN 一樣）
+const AWAY_MAX_MINUTES = 30;          // 暫離最多 30 分鐘（跟 Processing 的 BRB_MAX_MIN 一樣）
 // 座位標籤：暫離時加上倒數，例如「暫離 23:15」
 function labelOf(id) {
   const { st, awayLeft } = stateOf(id);
@@ -400,8 +402,8 @@ function adminView() {
     const b = e.target.closest("button"); if (!b) return;
     const id = b.dataset.id, act = b.dataset.act;
     const path = `seats/${id}/device`;
-    if (act === "used") await update(ref(db, path), { occupied: true, away: false, awayUntil: null, updated: serverTimestamp() });
-    if (act === "away") await update(ref(db, path), { occupied: true, away: true, awayUntil: now() + AWAY_MAX_MINUTES * 60000, updated: serverTimestamp() });
+    if (act === "used") await update(ref(db, path), { occupied: true, away: false, awayUntil: null, awayScale: null, updated: serverTimestamp() });
+    if (act === "away") await update(ref(db, path), { occupied: true, away: true, awayUntil: now() + AWAY_MAX_MINUTES * 60000, awayScale: 1, updated: serverTimestamp() });
     if (act === "empty") await update(ref(db, path), { occupied: false, away: false, updated: serverTimestamp() });
     if (act === "unhold") await remove(ref(db, `seats/${id}/hold`));
   };
