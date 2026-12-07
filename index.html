@@ -196,6 +196,9 @@
 
   /* ============ 04 橫向巡房 ============ */
   #tour{height:100vh;overflow:hidden}
+  .tourov{position:fixed;inset:0;z-index:70;background:rgba(14,12,22,.97)}
+  .tourov.hidden{display:none}
+  .tourx{position:absolute;left:18px;top:16px;z-index:3;font-family:var(--px);font-size:14px;color:var(--lamp);pointer-events:auto}
   .track{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
   .track::-webkit-scrollbar{display:none}
   .panel{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;height:100%;display:flex;align-items:center;justify-content:center;gap:5vw;padding:0 6vw}
@@ -2804,13 +2807,8 @@ function worldView() {
     <div class="mtw"><div class="paper"><div class="ptext" id="ptext4"></div></div><canvas id="twCv3"></canvas></div>
     <div class="maphud pxbox ui"><div class="t">全景 · ${esc(PLACE_NAME)} · ☾ <span id="clk">${hhmm()}</span></div><div class="big2" id="mapLine"></div>
       <div class="row"><span>空座位</span><button id="findBtn">找空位 <span class="nE">-</span> ▸</button></div>
-      <div class="hint">亮燈＝有人在讀書。點暗著的房間，先幫自己留著。</div>
-      <div class="zoom"><button id="zIn">⊕ 放大巡房</button></div></div></section>
-
-  <section id="tour"><div class="track ui" id="track">${tourHTML()}</div>
-    <div class="thint">← 左右滑動，一間一間看 →</div>
-    <button class="tnav l pxbox ui" id="tPrev" aria-label="上一間">◀</button><button class="tnav r pxbox ui" id="tNext" aria-label="下一間">▶</button>
-    <div class="tbar ui" id="tbar"></div></section>
+      <div class="hint">亮＝有人　暗＝空位　框＝保留中　12′＝暫離剩 12 分</div>
+</div></section>
 
   <section id="night"><div class="nscene">
     <div class="nwin" id="nwin"><i class="mv"></i><i class="mh"></i></div>
@@ -2822,6 +2820,12 @@ function worldView() {
     <div class="foot"><span>${esc(PLACE_NAME)}</span><span>基本設計進階A · 2026</span><button id="toTop">↺ 回到開頭</button></div>
   </div></section>
   </main>
+  <div id="tourOv" class="tourov hidden">
+  <section id="tour"><div class="track ui" id="track">${tourHTML()}</div>
+    <div class="thint">← 左右滑動，一間一間看 →</div>
+    <button class="tnav l pxbox ui" id="tPrev" aria-label="上一間">◀</button><button class="tnav r pxbox ui" id="tNext" aria-label="下一間">▶</button>
+    <div class="tbar ui" id="tbar"></div></section>
+    <button class="tourx ui" id="tourX">✕ 回到座位圖</button></div>
 
   <div id="card" class="pxbox hidden"></div>
   <div id="book" class="hidden"></div>
@@ -2878,7 +2882,7 @@ function setupWorld() {
   const loop = (ms) => {
     const t = ms / 1000, dt = Math.min(.1, (ms - last) / 1000); last = ms;
     typing = Math.max(0, typing - dt);
-    if (S.flash > 0) S.flash -= dt;
+    if (S.flash > 0) S.flash -= dt; window.__flash = S.flash;
     if (!dragging && S.sky > .9 && S.dive === 0) S.spin += dt * .02;
     drawTypewriter(tw, t); drawTypewriter(tw2, t); drawTypewriter(tw3, t); drawFg(fg, t);
     const dxt = $("#dexTw"); if (dxt) drawTypewriter(dxt, t);
@@ -3005,19 +3009,26 @@ function setupWorld() {
     else { cardPinned = true; showCard(k, e.clientX, e.clientY); }
   });
   $("#findBtn").onclick = () => goTo("find");
-  $("#zIn").onclick = () => goTo("tour");
+  $("#tourX").onclick = () => { $("#tourOv").classList.add("hidden"); };
   const mc = $("#mapCv");
   mc.addEventListener("pointermove", e => {
-    const k = mapHit(e);
-    if (k !== MAPV.hover) { MAPV.hover = k; if (k !== null) showCard(k, e.clientX, e.clientY, "map"); else if (!cardPinned) hideCard(); }
+    if (e.pointerType !== "mouse" || MAPV.portrait) return;
+    const h = planHitAt(mc, e), k = h && h.seat !== undefined ? h.seat : null;
     mc.style.cursor = k !== null ? "pointer" : "default";
+    if (cardPinned) return;
+    if (k !== MAPV.hover) { MAPV.hover = k; PLAN.pick = k; if (k !== null) planCard(k, e.clientX, e.clientY); else hideCard(); }
   });
-  mc.addEventListener("pointerleave", () => { MAPV.hover = null; if (!cardPinned) hideCard(); });
+  mc.addEventListener("pointerleave", () => { MAPV.hover = null; if (!cardPinned) { PLAN.pick = null; hideCard(); } });
   mc.addEventListener("click", e => {
-    const k = mapHit(e); if (k === null) { hideCard(); return; }
-    const id = SEATS[k].id;
-    if (canBook(id)) openBook(id); else goTo("tour", k);
+    const h = planHitAt(mc, e);
+    if (!h) { PLAN.pick = null; hideCard(); return; }
+    if (h.seat === undefined) { MAPV.sel = h.group; PLAN.pick = null; hideCard(); return; }   // 手機：點小地圖換放大的那一組
+    pickSeat(h.seat);
   });
+  document.addEventListener("click", e => { if (e.target.closest("#grpCv")) {
+    const g = $("#grpCv"), r = g.getBoundingClientRect(), gi = MAPV.sel ?? 4, k = r.width / 104;
+    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k, i = Math.max(0, Math.min(5, Math.floor((x - 4) / 16))), side = y > 16 ? 1 : 0;
+    pickSeat(gi * 12 + side * 6 + i); } });
   $("#track").addEventListener("click", e => { const b = e.target.closest("[data-book]"); if (b) openBook(b.dataset.book); });
   addEventListener("resize", () => { fitMap(); });
 }
@@ -3026,7 +3037,7 @@ const pinST = (sel) => ScrollTrigger.getAll().find(s => s.trigger === $(sel) && 
 function goTo(what, idx = 0) {
   const mapTop = () => { const st = pinST("#map"); return st ? st.start + 2 : innerHeight * 3; };
   if (what === "map" || what === "planet") scrollTo({ top: mapTop(), behavior: "smooth" });
-  if (what === "tour") { const el = $("#tour"); scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "smooth" }); setTimeout(() => tourGo(idx), 500); }
+  if (what === "tour") { hideCard(); $("#tourOv").classList.remove("hidden"); requestAnimationFrame(() => tourGo(idx)); }
   if (what === "about") scrollTo({ top: 0, behavior: "smooth" });
   if (what === "find") { scrollTo({ top: mapTop(), behavior: "smooth" }); setTimeout(() => { S.flash = 3; }, 700); }
   if (what === "night") scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
@@ -3050,56 +3061,6 @@ const MAPV = { W: 0, H: 0, pos: [], portrait: null, scale: 1, cols: 4, hover: nu
 const LCN = (p) => [p[0] - 60, p[1] - 30], RCN = (p) => [p[0] + 60, p[1] - 30];
 const LINKC = [["#B05C3E", "#CD7650", "#783C2A"], ["#70723A", "#888A48", "#525428"], ["#4E6C88", "#6282A0", "#364C62"], ["#964A34", "#B06042", "#683224"]];
 function mapDeskH() { return innerHeight * (innerWidth <= 760 ? .21 : .18); }
-function mapLayout() {
-  const portrait = innerHeight > innerWidth * 1.1, N = SEATS.length;
-  MAPV.portrait = portrait;
-  const cols = portrait ? 3 : (N <= 8 ? 4 : 5), P = [];
-  for (let i = 0; i < N; i++) {
-    const r = Math.floor(i / cols), c = i % cols;
-    P.push(portrait ? [c * 125, r * 128 + (c === 1 ? 62 : 0)]
-                    : [c * 131 + (r % 2 ? 65 : 0), r * 127 + (c % 2 ? 20 : 0) + ((r + c) % 3 === 0 ? -9 : 0)]);
-  }
-  MAPV.cols = cols;
-  // 內容的範圍（房間左右角 ±60、上面的座位牌、往外的樓梯）
-  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
-  const cw = Math.max(...xs) - Math.min(...xs) + (portrait ? 150 : 190), chh = Math.max(...ys) - Math.min(...ys) + 172;
-  const availH = innerHeight - mapDeskH() - (portrait ? innerHeight * .03 : 0);
-  const sc = Math.min(innerWidth * (portrait ? 1 : .94) / cw, availH / chh, portrait ? 2 : 2.6);
-  MAPV.scale = sc; MAPV.W = Math.round(innerWidth / sc); MAPV.H = Math.round(availH / sc);
-  const ox = (MAPV.W - (Math.max(...xs) + Math.min(...xs))) / 2, oy = Math.max(132, (MAPV.H - chh) / 2 + 132) - Math.min(...ys);
-  MAPV.pos = P.map(p => [Math.round(p[0] + ox), Math.round(p[1] + oy)]);
-  const Q = MAPV.pos, W = MAPV.W, rowOf = (i) => Math.floor(i / cols);
-  MAPV.links = []; MAPV.lads = []; MAPV.outs = [];
-  Q.forEach((p, i) => {
-    if (i + 1 < N && rowOf(i + 1) === rowOf(i)) MAPV.links.push([RCN(p), LCN(Q[i + 1]), LINKC[i % 4]]);       // 同一排：木橋
-    if (i + cols < N) {                                                                                          // 往下一排：梯子
-      const x = p[0] + (portrait ? (i % 2 ? 8 : -8) : (rowOf(i) % 2 ? -8 : 8));
-      MAPV.lads.push([x, p[1] + 2, Q[i + cols][1] - (portrait ? 94 : 70)]);
-    }
-  });
-  // 兩側往外的長樓梯：之後可以再加房間
-  const nR = Math.ceil(N / cols), first = (r) => Q[r * cols], last = (r) => Q[Math.min(N - 1, r * cols + cols - 1)];
-  const out = (p, dir, dy, ci) => { const a = dir < 0 ? LCN(p) : RCN(p); MAPV.outs.push([a, [dir < 0 ? 0 : W, a[1] + dy], LINKC[ci], dir]); };
-  out(first(0), -1, 46, 0); out(last(0), 1, -50, 1);
-  if (nR > 1) { out(first(nR - 1), -1, 40, 2); out(last(nR - 1), 1, 44, 3); }
-  MAPV.bulbs = [.12, .31, .52, .7, .9].map((f, i) => [Math.round(W * f), [70, 52, 96, 60, 110][i] * (portrait ? .7 : 1)]);
-  MAPV.walks = [...MAPV.links.map(l => ({ a: [l[0][0] + 3, l[0][1] + 1], b: [l[1][0] + 3, l[1][1] + 1] })),
-                ...MAPV.outs.map(o => ({ a: [o[0][0] + 3, o[0][1] + 1], b: [o[0][0] + (o[1][0] - o[0][0]) * .7 + 3, o[0][1] + (o[1][1] - o[0][1]) * .7 + 1] })),
-                ...MAPV.lads.map(l => ({ a: [l[0], l[1] + 14], b: [l[0], l[2] + 4], up: true }))];
-}
-function fitMap() {
-  const cv = $("#mapCv"); if (!cv) return;
-  mapLayout();
-  cv.width = MAPV.W; cv.height = MAPV.H;
-  cv.style.width = Math.round(MAPV.W * MAPV.scale) + "px"; cv.style.height = Math.round(MAPV.H * MAPV.scale) + "px";
-  const sk = $("#skyFix");
-  if (sk) {   // 比畫面大的一片天（左右多 30%、上下多 40%），轉動時角落才不會空；北極星仍在畫面右上方外面
-    const w = Math.ceil(innerWidth * 1.9 / 3), h = Math.ceil(innerHeight * 2 / 3), fx = 1.12 / 1.9;
-    drawSky(sk, w, h, fx, .153, 3, { ys: 2 / 1.18, y0: -.4 / 1.18, rw: w / 1.9 });
-    gsap.set(sk, { transformOrigin: `${innerWidth * 1.9 * fx}px ${innerHeight * 2 * .153}px` });
-    DUST.ready = false;
-  }
-}
 // 像素夜空＋星軌（一圈一圈繞著畫面外的北極星）
 function drawSky(cv, w, h, fx, fy, seed, opt = {}) {
   cv.width = w; cv.height = h;
@@ -3169,43 +3130,241 @@ function darkRoom(held) {
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
   return (darkCache[key] = cv);
 }
+// =====================================================================
+//  03 全景＝自習室座位圖：照平面圖畫 11 組雙面長桌（每面 6 席，共 132 席）
+//  像素小書桌＋椅子；有人＝桌燈亮、椅子上有小鬼；暗＝空位；琥珀框＝保留中；數字＝暫離剩幾分
+// =====================================================================
+const PLAN = {
+  room: [46, 130, 1184, 799],
+  groups: [[76, 200], [76, 294], [462, 200], [462, 294], [462, 388], [462, 482], [462, 576], [462, 670], [848, 200], [848, 294], [848, 388]],
+  aisles: [[388, 151, 58, 594], [774, 151, 58, 594], [388, 744, 726, 43]],
+  water: [94, 401, 92, 52], wc: [216, 477, 146, 185], door: [1014, 1082],
+  live: { A: [4, 0, 2], B: [4, 0, 3], C: [4, 0, 0], D: [4, 0, 1], E: [4, 0, 4], F: [4, 0, 5], G: [4, 1, 2], H: [4, 1, 3] },  // 連到資料庫的座位都在 G05（A、B 是真的裝置）
+};
+const PK = 16 / 49.333, PM = 6;
+const pfx = (x) => Math.round(PM + (x - PLAN.room[0]) * PK), pfy = (y) => Math.round(PM + (y - PLAN.room[1]) * PK);
+// 假資料（demo）：每次打開都一樣，A、B 用真的狀態
+let PSEATS = null;
+function planSeats() {
+  if (PSEATS) return PSEATS;
+  let s = 20261207; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  PSEATS = [];
+  PLAN.groups.forEach((g, gi) => [0, 1].forEach(side => { for (let i = 0; i < 6; i++) {
+    const v = r(); let st = v < .62 ? "used" : v < .71 ? "away" : v < .75 ? "held" : "empty";
+    PSEATS.push({ gi, side, i, st, mins: 3 + Math.floor(r() * 40), id: `G${String(gi + 1).padStart(2, "0")}-${side ? "南" : "北"}${i + 1}` });
+  } }));
+  return PSEATS;
+}
+function planState(p) {
+  if (p.live === undefined) { p.live = null; for (const [id, [gi, side, i]] of Object.entries(PLAN.live)) if (p.gi === gi && p.side === side && p.i === i && SEATS.find(x => x.id === id)) p.live = id; }
+  if (p.live) { const o = stateOf(p.live); return { st: o.st, mins: o.awayLeft ? Math.max(1, Math.ceil(o.awayLeft / 60000)) : 0, live: p.live, real: isReal(p.live) ? p.live : null }; }
+  return { st: p.st, mins: p.mins };
+}
+function mapLayout() {
+  const portrait = innerHeight > innerWidth * 1.1;
+  MAPV.portrait = portrait;
+  const w = pfx(PLAN.room[2]) + PM, h = pfy(PLAN.room[3]) + PM + 4;
+  MAPV.pw = w; MAPV.ph = h;
+  const W = w, H = h;
+  const availH = innerHeight - mapDeskH() - (portrait ? innerHeight * .04 : innerHeight * .02);
+  let sc = portrait ? innerWidth * .96 / W : Math.min(innerWidth * .96 / W, availH / H);
+  if (!portrait && sc >= 2) sc = Math.floor(sc);                // 電腦：整數倍，像素才會整齊
+  MAPV.scale = sc; MAPV.W = W; MAPV.H = H;
+}
+function fitMap() {
+  const cv = $("#mapCv"); if (!cv) return;
+  mapLayout();
+  cv.width = MAPV.W; cv.height = MAPV.H;
+  cv.style.width = Math.round(MAPV.W * MAPV.scale) + "px"; cv.style.height = Math.round(MAPV.H * MAPV.scale) + "px";
+  cv.style.marginTop = MAPV.portrait ? "64px" : (innerHeight - mapDeskH() - MAPV.H * MAPV.scale) * .42 + "px";
+  $("#mapWrap").style.flexDirection = "column"; $("#mapWrap").style.alignItems = "center";
+  let gd = $("#grpBox");
+  if (MAPV.portrait && !gd) { gd = document.createElement("div"); gd.id = "grpBox"; gd.className = "ui"; gd.style.pointerEvents = "auto"; gd.style.cssText = "margin-top:14px;width:calc(100vw - 20px);font-family:var(--px)";
+    gd.innerHTML = `<div style="display:flex;justify-content:space-between;color:var(--ink);font-size:15px;padding:0 4px 8px"><span id="grpName"></span><span id="grpFree" style="color:var(--lamp)"></span></div><canvas id="grpCv" style="display:block;width:100%;image-rendering:pixelated"></canvas><div style="color:var(--muted);font-size:11.5px;padding:8px 4px 0">在上面的小地圖點一組桌子，這裡就會放大那一組；點座位看狀態</div>`;
+    $("#mapWrap").appendChild(gd); }
+  if (gd) gd.style.display = MAPV.portrait ? "" : "none";
+  let ov = $("#mapOv");
+  if (!ov) { ov = document.createElement("canvas"); ov.id = "mapOv"; ov.style.cssText = "position:absolute;pointer-events:none"; cv.parentNode.appendChild(ov); }
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  ov.width = Math.round(MAPV.W * MAPV.scale * dpr); ov.height = Math.round(MAPV.H * MAPV.scale * dpr);
+  ov.style.width = cv.style.width; ov.style.height = cv.style.height; ov.style.left = cv.offsetLeft + "px"; ov.style.top = cv.offsetTop + "px";
+  MAPV.dpr = dpr;
+  const sk = $("#skyFix");
+  if (sk) { const w = Math.ceil(innerWidth * 1.9 / 3), h = Math.ceil(innerHeight * 2 / 3), fx = 1.12 / 1.9;
+    drawSky(sk, w, h, fx, .153, 3, { ys: 2 / 1.18, y0: -.4 / 1.18, rw: w / 1.9 }); DUST.ready = false; }
+}
+const GH7 = [" ### ", "#####", "#o#o#", "#####", "# # #"];
+function drawPlan(ctx, t) {
+  const R = PLAN.room, x0 = pfx(R[0]), y0 = pfy(R[1]), x1 = pfx(R[2]), y1 = pfy(R[3]);
+  const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  F("rgba(0,0,0,.35)", x0 + 3, y0 + 4, x1 - x0, y1 - y0);                         // 影子
+  F("#2f2a2c", x0, y0, x1 - x0, y1 - y0);                                         // 木地板
+  for (let y = y0 + 2; y < y1; y += 5) { F("#2a2528", x0, y, x1 - x0, 1); for (let x = x0 + ((y * 7) % 23); x < x1; x += 23) F("#28232a", x, y - 4, 1, 4); }
+  for (const [x, y, w, h] of PLAN.aisles) F("#383235", pfx(x), pfy(y), Math.round(w * PK), Math.round(h * PK));   // 走道
+  // 牆＋上面一排窗（窗外是同一片夜空）
+  F("#17141a", x0 - 2, y0 - 3, x1 - x0 + 4, 3); F("#17141a", x0 - 2, y1, x1 - x0 + 4, 2); F("#17141a", x0 - 2, y0, 2, y1 - y0); F("#17141a", x1, y0, 2, y1 - y0);
+  for (let x = x0 + 8; x + 26 < x1 - 6; x += 32) { F("#0f2a36", x, y0 - 3, 26, 2); F("#2b5363", x + 3 + (x % 7), y0 - 3, 1, 1); F("#17141a", x + 13, y0 - 3, 1, 2); }
+  // 入口（門＋開門弧線）
+  const d0 = pfx(PLAN.door[0]), d1 = pfx(PLAN.door[1]);
+  F("#2f2a2c", d0, y1, d1 - d0, 2);
+  ctx.fillStyle = "#6b5a4a"; for (let a = 0; a <= 90; a += 6) { const rr = d1 - d0; ctx.fillRect(Math.round(d1 - Math.cos(a * Math.PI / 180) * rr), Math.round(y1 - Math.sin(a * Math.PI / 180) * rr), 1, 1); }
+  F("#8a7158", d1 - 1, y1 - (d1 - d0), 1, d1 - d0);
+  // 飲水機、廁所
+  const [wx, wy, ww, wh] = PLAN.water; F("#24303a", pfx(wx), pfy(wy), Math.round(ww * PK), Math.round(wh * PK)); F("#7fc4e0", pfx(wx) + 14, pfy(wy) + 6, 2, 3); F("#cfe9f4", pfx(wx) + 14, pfy(wy) + 6, 1, 1);
+  const [cx, cy, cw, ch] = PLAN.wc; F("#3a3338", pfx(cx), pfy(cy), Math.round(cw * PK), Math.round(ch * PK));
+  ctx.strokeStyle = "#544a52"; ctx.lineWidth = 1; ctx.strokeRect(pfx(cx) + .5, pfy(cy) + .5, Math.round(cw * PK) - 1, Math.round(ch * PK) - 1);
+  // 11 組長桌
+  const seats = planSeats();
+  PLAN.groups.forEach(([gx, gy], gi) => {
+    const tx = pfx(gx), ty = pfy(gy), TW = 96, TH = 12;
+    // 燈光（在桌子下面先鋪一層暖光）
+    for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
+      const p = seats[gi * 12 + side * 6 + i], st = planState(p).st; if (st !== "used") continue;
+      const sx = tx + i * 16, sy = side ? ty + 6 : ty - 10;
+      F("rgba(255,214,150,.06)", sx + 1, sy + 1, 14, 14);
+    }
+    F("#1c1a1e", tx - 1, ty + 1, TW + 2, TH + 1);                                         // 桌腳影子
+    F("#8c877c", tx, ty, TW, TH); F("#a39e92", tx, ty, TW, 1); F("#77726a", tx, ty + TH - 1, TW, 1);
+    for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
+      const p = seats[gi * 12 + side * 6 + i], S = planState(p), sx = tx + i * 16;
+      const dy = side ? ty + 7 : ty;                                                    // 那一半的桌面
+      if (S.st === "used") { F("#d9b77a", sx + 1, dy + (side ? 0 : 1), 14, 4); F("#f3d9a4", sx + 5, dy + (side ? 1 : 2), 6, 1); }
+      else if (S.st === "away") F("#a08b66", sx + 1, dy + (side ? 0 : 1), 14, 4);
+      // 書／筆電：有人或暫離才有
+      if (S.st === "used" || S.st === "away") F(["#c0503f", "#5a82bc", "#70723a", "#c08a3c"][(gi + i + side) % 4], sx + 4 + ((gi * 5 + i * 3) % 5), dy + (side ? 1 : 2), 4, 2);
+      // 椅子（深灰木椅，椅背朝外）
+      const cx = sx + 4, cy = side ? ty + TH + 2 : ty - 8;
+      F("#2a2a2e", cx, cy, 8, 6); F(side ? "#1d1d21" : "#1d1d21", cx, side ? cy + 5 : cy, 8, 1);
+      F("#38383e", cx + 1, side ? cy + 1 : cy + 2, 6, 2);
+      if (S.st === "used") {                                                            // 小鬼坐在椅子上
+        const gx2 = cx + 1, gy2 = side ? cy : cy + 1;
+        GH7.forEach((row, r) => [...row].forEach((c, k) => { if (c === "#") F("#f6f1e6", gx2 + k, gy2 + r, 1, 1); if (c === "o") F("#3b2a3f", gx2 + k, gy2 + r, 1, 1); }));
+      } else if (S.st === "away") {                                                     // 暫離：只剩淡淡的輪廓
+        GH7.forEach((row, r) => [...row].forEach((c, k) => { if (c !== " " && (r + k) % 2 === 0) F("rgba(246,241,230,.45)", cx + 1 + k, (side ? cy : cy + 1) + r, 1, 1); }));
+      }
+      const fl = S.st === "empty" && window.__flash > 0 && Math.sin(t * 10) > 0;
+      if (fl || PLAN.pick === gi * 12 + side * 6 + i) { ctx.strokeStyle = fl ? "#FFD9A0" : "#f4eedc"; ctx.strokeRect(sx + .5, (side ? ty + 6 : ty - 9) + .5, 15, 15); }
+      if (S.st === "held" && Math.sin(t * 4) > -.3) {                                    // 保留中：琥珀框
+        ctx.strokeStyle = "#FFB347"; ctx.strokeRect(sx + .5, (side ? ty + 6 : ty - 9) + .5, 15, 15);
+      }
+    }
+    // 中間的隔板（白板＋深灰框，像照片那樣）
+    F("#26262b", tx - 1, ty + 4, TW + 2, 4); F("#e8e4da", tx, ty + 5, TW, 2);
+    for (let i = 0; i <= 6; i++) F("#26262b", tx + i * 16 - (i === 6 ? 1 : 0), ty + 4, 1, 4);
+  });
+}
+// 文字一律畫在高解析度的那一層（像素字型），旋轉的時候字不會跟著轉
+function drawPlanLabels(t) {
+  const ov = $("#mapOv"); if (!ov) return;
+  const c = ov.getContext("2d"), s = MAPV.scale * MAPV.dpr; c.clearRect(0, 0, ov.width, ov.height);
+  const P = (x, y) => [x * s, y * s];
+  MAPV.H_ = MAPV.ph;
+  const fs = Math.max(MAPV.portrait ? 9 : 11, Math.round(s * (MAPV.portrait ? 4.6 : 4.4)));
+  c.font = `${fs}px DotGothic16, monospace`; c.textBaseline = "middle"; c.textAlign = "center";
+  const tag = (x, y, txt, fg, bg) => { const [X, Y] = P(x, y), w = c.measureText(txt).width + fs * .7, h = fs * 1.35;
+    if (bg) { c.fillStyle = bg; c.fillRect(Math.round(X - w / 2), Math.round(Y - h / 2), Math.round(w), Math.round(h)); }
+    c.fillStyle = fg; c.fillText(txt, X, Y + 1); };
+  const seats = planSeats();
+  PLAN.groups.forEach(([gx, gy], gi) => {
+    const free = seats.slice(gi * 12, gi * 12 + 12).filter(p => planState(p).st === "empty").length;
+    const tx = pfx(gx), ty = pfy(gy);
+    const lx = MAPV.portrait ? tx + 48 : tx - 1, ly = MAPV.portrait ? ty - 13 : ty + 6;
+    if (MAPV.portrait) { if (0) tag(tx + 48, ty - 14.5, `G${String(gi + 1).padStart(2, "0")}${free ? ` · 空 ${free}` : " · 滿"}`, free ? "#FFD9A0" : "#a99fc4", "rgba(20,17,28,.82)"); return; }
+    else { c.textAlign = "right"; const [X, Y] = P(tx - 2, ty + 6); c.fillStyle = "#a99fc4"; c.fillText(`G${String(gi + 1).padStart(2, "0")}`, X, Y - fs * .55);
+      c.fillStyle = free ? "#FFD9A0" : "#6f6790"; c.fillText(free ? `空 ${free}` : "滿", X, Y + fs * .6); c.textAlign = "center"; }
+    for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
+      const p = seats[gi * 12 + side * 6 + i], S = planState(p), sx = tx + i * 16 + 8, sy = side ? ty + 22 : ty - 12;
+      if (S.st === "away") tag(sx, side ? sy + 1 : sy - 2, `${S.mins}′`, "#3a2f2a", "#F6F0E2");
+      if (S.real) tag(sx, side ? sy + 1 : sy - 2.5, S.real, "#3a2f2a", "#FFD9A0");
+    }
+  });
+  c.fillStyle = "#c9c0dc";
+  const lab = (x, y, txt) => { const [X, Y] = P(x, y); c.fillText(txt, X, Y); };
+  lab(pfx(140), pfy(427), "飲水機"); lab(pfx(289), pfy(570), "廁所"); lab(pfx(1048), pfy(820), "入口 ↑");
+}
 function drawMap(t) {
   const cv = $("#mapCv"); if (!cv) return;
   const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
-  const ctx = cv.getContext("2d"), P = MAPV.pos;
-  ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, MAPV.W, MAPV.H);
-  for (const [x, L] of MAPV.bulbs) {                                    // 垂下來的小燈泡
-    pxLine(ctx, x, 0, x, L, "#28242a"); ctx.fillStyle = "#FFD36B"; ctx.fillRect(x - 1, L, 3, 3); ctx.fillStyle = "#FFAA3C"; ctx.fillRect(x, L + 3, 1, 1);
+  const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, MAPV.W, MAPV.H);
+  drawPlan(ctx, t);
+  if (MAPV.portrait) {   // 手機：上面是整間的小地圖，下面放大選到的那一組
+    const gi = MAPV.sel ?? 4, [gx, gy] = PLAN.groups[gi], tx = pfx(gx), ty = pfy(gy);
+    const gc = $("#grpCv"); if (gc) {
+      const d = Math.min(2, devicePixelRatio || 1), cw = gc.clientWidth, sc = cw / 104;
+      gc.width = Math.round(cw * d); gc.height = Math.round(32 * sc * d);
+      const g = gc.getContext("2d"); g.imageSmoothingEnabled = false;
+      g.drawImage(cv, tx - 4, ty - 10, 104, 32, 0, 0, gc.width, gc.height);
+      const k = sc * d, seats = planSeats(), fs = Math.round(11 * d);
+      g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+      for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
+        const p = seats[gi * 12 + side * 6 + i], S = planState(p), X = (i * 16 + 12) * k, Y = side ? 29.5 * k : 2.2 * k;
+        const lab = S.real || (S.st === "away" ? `${S.mins}′` : ""); if (!lab) continue;
+        const w = g.measureText(lab).width + fs * .7; g.fillStyle = S.real ? "#FFD9A0" : "#F6F0E2"; g.fillRect(X - w / 2, Y - fs * .7, w, fs * 1.4);
+        g.fillStyle = "#3a2f2a"; g.fillText(lab, X, Y + 1);
+      }
+      const free = seats.slice(gi * 12, gi * 12 + 12).filter(p => planState(p).st === "empty").length;
+      ctx.strokeStyle = "#FFB347"; ctx.strokeRect(tx - 3.5, ty - 9.5, 103, 31);
+      $("#grpName").textContent = `G${String(gi + 1).padStart(2, "0")} · 12 個座位`; $("#grpFree").textContent = `空 ${free} 位`;
+    }
   }
-  ctx.globalCompositeOperation = "lighter";
-  SEATS.forEach((s, k) => { const st = stateOf(s.id).st; if (st !== "used" && st !== "away") return; const [x, y] = P[k], a = st === "used" ? .30 : .16;
-    const g = ctx.createRadialGradient(x, y - 55, 0, x, y - 55, 100); g.addColorStop(0, `rgba(255,214,150,${a})`); g.addColorStop(1, "rgba(255,214,150,0)");
-    ctx.fillStyle = g; ctx.fillRect(x - 100, y - 155, 200, 200); });
-  ctx.globalCompositeOperation = "source-over";
-  for (const [x, y1, y2] of MAPV.lads) mLadder(ctx, x, y1, y2);
-  for (const [a, b, col] of MAPV.links) mStair(ctx, a, b, col, false);
-  for (const [a, b, col] of MAPV.outs) mStair(ctx, a, b, col, true);
-  SEATS.forEach((s, k) => {
-    const st = stateOf(s.id).st;
-    const img = st === "used" || st === "away" ? seatRoom(k, t, 6) : darkRoom(st === "held");
-    ctx.drawImage(img, P[k][0] - ANX, P[k][1] - ANY);
-  });
-  // 小鬼在木橋、樓梯、梯子上走來走去
-  const W = MAPV.walks, nG = Math.min(3, W.length);
-  for (let i = 0; i < nG; i++) {
-    const sp = .09 + i * .025, u = t * sp + i * 1.7, lap = Math.floor(u), f = u - lap, seg = W[(lap * 2 + i * 3) % W.length];
-    const ff = lap % 2 ? 1 - f : f, x = seg.a[0] + (seg.b[0] - seg.a[0]) * ff, y = seg.a[1] + (seg.b[1] - seg.a[1]) * ff;
-    drawGhost(ctx, Math.round(x) - 7, Math.round(y) - 14 - (seg.up ? 0 : Math.floor(t * 6 + i) % 2), 2, ((t + i) % 4) < .15);
-  }
-  const mine = loadMine();
-  SEATS.forEach((s, k) => { const st = stateOf(s.id).st, isMine = (mine && mine.seat === s.id) || (myHold && myHold.seat === s.id);
-    seatTag(ctx, s.id, P[k][0], P[k][1] - 116, 2, S.flash > 0 && st === "empty" && Math.sin(t * 10) > 0 ? "used" : st, isMine || MAPV.hover === k); });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!MAPV.lt || t - MAPV.lt > .5) { MAPV.lt = t; drawPlanLabels(t); }
 }
-function mapHit(e) {
-  const cv = $("#mapCv"), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / MAPV.scale, y = (e.clientY - r.top) / MAPV.scale;
-  let best = null, bd = 1e9;
-  MAPV.pos.forEach(([px, py], k) => { const d = Math.hypot(x - px, (y - (py - 55)) * 1.1); if (d < bd) { bd = d; best = k; } });
-  return bd < 62 ? best : null;
+
+function seatLabel(id) {      // 連線座位在平面圖上的名字（例：G05 · 北側 3 號）
+  const p = planSeats().find(q => { planState(q); return q.live === id; });
+  return p ? `${planName(p)} ` : `${id} 號位 `;
+}
+function planName(p) { return `G${String(p.gi + 1).padStart(2, "0")} · ${p.side ? "南側" : "北側"} ${p.i + 1} 號`; }
+function planHitAt(cv, e) {      // 回傳 { seat } 或 { group }
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / MAPV.scale, y = (e.clientY - r.top) / MAPV.scale;
+  for (let gi = 0; gi < PLAN.groups.length; gi++) {
+    const [gx, gy] = PLAN.groups[gi], tx = pfx(gx), ty = pfy(gy);
+    if (x < tx - 3 || x > tx + 99 || y < ty - 11 || y > ty + 23) continue;
+    if (MAPV.portrait && cv.id === "mapCv") return { group: gi };
+    const i = Math.max(0, Math.min(5, Math.floor((x - tx) / 16))), side = y > ty + 6 ? 1 : 0;
+    return { seat: gi * 12 + side * 6 + i, group: gi };
+  }
+  return null;
+}
+function mapHit(e) { return null;
+}
+function planCard(k, x, y, below) {
+  const p = planSeats()[k], S = planState(p), card = $("#card");
+  let nm = "", st = "", btn = "";
+  if (S.st === "used") { nm = "有人在讀書"; st = S.live ? statusText(S.live) : "亮著燈，先別打擾他。"; }
+  if (S.st === "held") { nm = "保留中"; st = myHold && myHold.seat === S.live ? "你保留的座位・到了輸入桌上的報到碼" : "有人先幫自己留著了。"; }
+  if (S.st === "away") { const b = new Date(Date.now() + S.mins * 60000);
+    nm = "暫離中"; st = `<b style="color:var(--lamp);font-weight:400">還有 ${S.mins} 分鐘回來（${String(b.getHours()).padStart(2, "0")}:${String(b.getMinutes()).padStart(2, "0")}）</b><br>這個位置有人，先找別的座位吧。`;
+    btn = `<button class="btn ghost" data-near="${k}">找最近的空位 ▸</button>`; }
+  if (S.st === "empty") { nm = "空位";
+    if (S.live && canBook(S.live)) { st = "先幫自己留著，到了再坐下報到。"; btn = `<button class="btn" data-book="${S.live}">保留這個座位 →</button>`; }
+    else if (S.live) st = "你已經保留了一個座位，一次只能留一個。";
+    else { st = "這次展示可以預約的是 G05 這一組。"; btn = `<button class="btn ghost" data-g5="1">看 G05 的空位 ▸</button>`; } }
+  card.innerHTML = `<div class="id">${planName(p)}${S.real ? ` · 座位 ${S.real}` : ""}</div><div class="nm">${nm}</div><div class="st">${st}</div>${btn}`;
+  card.classList.remove("hidden");
+  const w = card.offsetWidth, h = card.offsetHeight;
+  card.style.left = Math.min(innerWidth - w - 12, Math.max(12, below ? (innerWidth - w) / 2 : x + 18)) + "px";
+  card.style.top = Math.min(innerHeight - h - 12, Math.max(12, below ? y : y - h / 2)) + "px";
+  card.dataset.k = ""; card.dataset.src = "plan";
+  const bb = $("[data-book]", card); if (bb) bb.onclick = () => openBook(bb.dataset.book);
+  const bn = $("[data-near]", card); if (bn) bn.onclick = () => { const q = nearestEmpty(k); if (q !== null) pickSeat(q); };
+  const bg = $("[data-g5]", card); if (bg) bg.onclick = () => { MAPV.sel = 4; S.flash = 2.5; const q = nearestEmpty(4 * 12 + 2, true); if (q !== null) pickSeat(q); else hideCard(); };
+}
+function nearestEmpty(k, liveOnly) {
+  const all = planSeats(), p = all[k], c = (q) => [pfx(PLAN.groups[q.gi][0]) + q.i * 16, pfy(PLAN.groups[q.gi][1]) + (q.side ? 18 : -6)];
+  const [x0, y0] = c(p); let best = null, bd = 1e9;
+  all.forEach((q, j) => { const S = planState(q); if (S.st !== "empty" || j === k) return;
+    const live = !!S.live, [x, y] = c(q), d = Math.hypot(x - x0, y - y0) - (live ? 400 : 0) * (liveOnly ? 1 : 0); if (liveOnly && !live) return;
+    if (d < bd) { bd = d; best = j; } });
+  return best;
+}
+function pickSeat(k) {             // 把卡片指到某個座位
+  const p = planSeats()[k]; PLAN.pick = k; MAPV.sel = p.gi;
+  if (MAPV.portrait) { requestAnimationFrame(() => { const g = $("#grpCv").getBoundingClientRect(); cardPinned = true; planCard(k, 0, g.bottom + 10, true); }); return; }
+  const r = $("#mapCv").getBoundingClientRect(), [gx, gy] = PLAN.groups[p.gi];
+  cardPinned = true; planCard(k, r.left + (pfx(gx) + p.i * 16 + 16) * MAPV.scale, r.top + (pfy(gy) + (p.side ? 18 : -2)) * MAPV.scale);
 }
 const canBook = (id) => stateOf(id).st === "empty" && !(myHold && myHold.until > now()) && !loadMine();
 
@@ -3429,12 +3588,10 @@ const ENTER = { sm: 0 };
 function mapEnter() {
   const sec = $("#map"), wrap = $("#mapWrap"); if (!sec || !wrap) return;
   const top = sec.getBoundingClientRect().top, raw = Math.max(0, Math.min(1, 1 - top / innerHeight));
-  ENTER.sm += (raw - ENTER.sm) * .12; if (Math.abs(raw - ENTER.sm) < .0005) ENTER.sm = raw;
-  const e = 1 - Math.pow(1 - ENTER.sm, 3), px = innerWidth * .82, py = -innerHeight * .094;
-  wrap.style.transformOrigin = `${px}px ${py}px`;
-  wrap.style.transform = `translateY(${(-Math.max(0, top)).toFixed(1)}px) rotate(${(-38 * (1 - e)).toFixed(3)}deg)`;
-  wrap.style.opacity = Math.min(1, ENTER.sm * 2.2).toFixed(3);
-  gsap.set("#skyFix", { rotation: 10 * e });
+  ENTER.sm += (raw - ENTER.sm) * .14; if (Math.abs(raw - ENTER.sm) < .0005) ENTER.sm = raw;
+  const e = 1 - Math.pow(1 - ENTER.sm, 3);
+  wrap.style.transform = `translateY(${(-Math.max(0, top) + innerHeight * .1 * (1 - e)).toFixed(1)}px)`;
+  wrap.style.opacity = Math.min(1, ENTER.sm * 1.8).toFixed(3);
 }
 
 // ---------- 座位懸停卡 ----------
@@ -3453,7 +3610,7 @@ function showCard(k, x, y, src = "planet") {
   card.dataset.k = k; card.dataset.src = src;
   const b = $("[data-book]", card); if (b) b.onclick = () => openBook(b.dataset.book);
 }
-function hideCard() { cardPinned = false; const c = $("#card"); if (c) { c.classList.add("hidden"); c.dataset.k = ""; } }
+function hideCard() { cardPinned = false; if (typeof PLAN !== "undefined") PLAN.pick = null; const c = $("#card"); if (c) { c.classList.add("hidden"); c.dataset.k = ""; } }
 
 // =====================================================================
 //  06 保留座位：俯衝進那間暗房 → 長按按鈕
@@ -3473,7 +3630,7 @@ function showBook(id) {
   const el = $("#book");
   el.innerHTML = `<div class="bk">
     <div id="bkSlot"></div>
-    <h2 id="bkTitle">保留 ${id} 號位 ${HOLD_MINUTES} 分鐘</h2>
+    <h2 id="bkTitle">保留 ${seatLabel(id)}</h2>
     <p class="q" id="bkQ">今晚它會是哪一間房？坐下才知道。</p>
     <ul id="bkList" class="one"><li>保留 ${HOLD_MINUTES} 分鐘</li></ul>
     <div class="cz">↑ 滑到這裡取消</div>
@@ -3493,7 +3650,7 @@ function showBook(id) {
       const ok = await api.hold(id);
       if (!ok) { closeBook(); return; }
       bookDone = true; click(.08);
-      $("#bkTitle").textContent = `${id} 號位幫你留著了`;
+      $("#bkTitle").textContent = `${seatLabel(id)}幫你留著了`;
       $("#bkQ").textContent = "到了座位，輸入桌上螢幕顯示的 4 位數報到碼。";
       $("#bkList").classList.add("hidden"); $("#tiny").textContent = " "; $("#hbLbl").textContent = "保留中 ✓";
       setTimeout(closeBook, 1800);
@@ -3666,9 +3823,9 @@ function typeIntro() {
 }
 function renderWorld() {
   const nE = countEmpty(), nL = lightsOn();
-  document.querySelectorAll(".nE").forEach(e => e.textContent = nE);
-  if ($("#mapLine")) { $("#mapLine").textContent = `${SEATS.length} 個座位，${nL} 盞燈亮著`; $("#clk").textContent = hhmm();
-    $("#ptext4").innerHTML = `${SEATS.length} 個座位<br>${nL} 盞燈亮著。`; }
+  document.querySelectorAll(".nE").forEach(e => e.textContent = MODE === "world" ? planSeats().filter(p => planState(p).st === "empty").length : nE);
+  if ($("#mapLine")) { const PS = planSeats(), nU = PS.filter(p => planState(p).st === "used").length; $("#mapLine").textContent = `${PS.length} 個座位，${nU} 盞燈亮著`; $("#clk").textContent = hhmm();
+    $("#ptext4").innerHTML = `${PS.length} 個座位<br>${nU} 盞燈亮著。`; $(".maphud .nE").textContent = PS.filter(p => planState(p).st === "empty").length; }
   const mine = loadMine();
   $("#mini").innerHTML = SEATS.map(s => { const { st } = stateOf(s.id); const me = (myHold && myHold.seat === s.id) || (mine && mine.seat === s.id);
     return `<b class="${st}${me ? " me" : ""}" data-id="${s.id}" title="${s.id}・${esc(statusText(s.id))}">${s.id}</b>`; }).join("");
