@@ -3169,9 +3169,11 @@ function mapLayout() {
   const w = pfx(PLAN.room[2]) + PM, h = pfy(PLAN.room[3]) + PM + 4;
   MAPV.pw = w; MAPV.ph = h;
   const W = w, H = h;
-  const availH = innerHeight - mapDeskH() - (portrait ? innerHeight * .04 : innerHeight * .02);
-  let sc = portrait ? innerWidth * .96 / W : Math.min(innerWidth * .96 / W, availH / H);
-  if (!portrait && sc >= 2) sc = Math.floor(sc);                // 電腦：整數倍，像素才會整齊
+  const availH = innerHeight - mapDeskH() - innerHeight * (portrait ? .04 : .05) - (portrait ? 0 : 56);   // 上面留給 MENU   // 電腦：留出資訊卡高出桌面的那一截
+  const twR = Math.min(innerWidth * .19, 250) + innerWidth * .03 + 12;            // 左下角打字機的右邊界，座位圖不要壓到它
+  MAPV.twR = twR;
+  let sc = portrait ? innerWidth * .96 / W : Math.min((innerWidth - 8 - twR) / W, availH / H);
+  MAPV.availH = availH;
   MAPV.scale = sc; MAPV.W = W; MAPV.H = H;
 }
 function fitMap() {
@@ -3179,7 +3181,12 @@ function fitMap() {
   mapLayout();
   cv.width = MAPV.W; cv.height = MAPV.H;
   cv.style.width = Math.round(MAPV.W * MAPV.scale) + "px"; cv.style.height = Math.round(MAPV.H * MAPV.scale) + "px";
-  cv.style.marginTop = MAPV.portrait ? "64px" : (innerHeight - mapDeskH() - MAPV.H * MAPV.scale) * .42 + "px";
+  if (MAPV.portrait) { cv.style.marginTop = "64px"; cv.style.marginLeft = ""; cv.style.alignSelf = ""; }
+  else {   // 電腦：放在打字機右邊那塊空間的正中間
+    const mw = MAPV.W * MAPV.scale, mh = MAPV.H * MAPV.scale;
+    cv.style.alignSelf = "flex-start"; cv.style.marginLeft = Math.round(MAPV.twR + (innerWidth - 8 - MAPV.twR - mw) / 2) + "px";
+    cv.style.marginTop = 56 + Math.max(0, (MAPV.availH - mh) / 2) + "px";
+  }
   $("#mapWrap").style.flexDirection = "column"; $("#mapWrap").style.alignItems = "center";
   let gd = $("#grpBox");
   if (MAPV.portrait && !gd) { gd = document.createElement("div"); gd.id = "grpBox"; gd.className = "ui"; gd.style.pointerEvents = "auto"; gd.style.cssText = "margin-top:14px;width:calc(100vw - 20px);font-family:var(--px)";
@@ -3213,10 +3220,10 @@ function drawPlan(ctx, t) {
   ctx.fillStyle = "#6b5a4a"; for (let a = 0; a <= 90; a += 6) { const rr = d1 - d0; ctx.fillRect(Math.round(d1 - Math.cos(a * Math.PI / 180) * rr), Math.round(y1 - Math.sin(a * Math.PI / 180) * rr), 1, 1); }
   F("#8a7158", d1 - 1, y1 - (d1 - d0), 1, d1 - d0);
   // 飲水機、廁所
-  const [wx, wy, ww, wh] = PLAN.water; F("#24303a", pfx(wx), pfy(wy), Math.round(ww * PK), Math.round(wh * PK)); pxIcon(ctx, ICON.drop, pfx(wx) + Math.round(ww * PK / 2), pfy(wy) + Math.round(wh * PK / 2), 2);
+  const [wx, wy, ww, wh] = PLAN.water; F("#24303a", pfx(wx), pfy(wy), Math.round(ww * PK), Math.round(wh * PK)); pxIcon(ctx, ICON.drop, pfx(wx) + Math.round(ww * PK / 2), pfy(wy) + Math.round(wh * PK / 2), 1);
   const [cx, cy, cw, ch] = PLAN.wc; F("#3a3338", pfx(cx), pfy(cy), Math.round(cw * PK), Math.round(ch * PK));
   ctx.strokeStyle = "#544a52"; ctx.lineWidth = 1; ctx.strokeRect(pfx(cx) + .5, pfy(cy) + .5, Math.round(cw * PK) - 1, Math.round(ch * PK) - 1);
-  pxIcon(ctx, ICON.wc, pfx(cx) + Math.round(cw * PK / 2), pfy(cy) + Math.round(ch * PK / 2), 2);
+  pxIcon(ctx, ICON.wc, pfx(cx) + Math.round(cw * PK / 2), pfy(cy) + Math.round(ch * PK / 2), 1);
   // 11 組長桌
   const seats = planSeats();
   PLAN.groups.forEach(([gx, gy], gi) => {
