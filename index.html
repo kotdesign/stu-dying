@@ -163,17 +163,32 @@
     box-shadow:0 -2px 0 0 #F2EAD8,0 2px 0 0 #F2EAD8,-2px 0 0 0 #F2EAD8,2px 0 0 0 #F2EAD8,0 5px 0 0 #B8AC96}
   .knote{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.6}
 
-  /* ============ 03 全景 ============ */
-  #map{height:100vh;display:flex;align-items:center;justify-content:center;padding-bottom:8vh}
-  .mapwrap{display:flex;align-items:center;justify-content:center}
-  #mapCv{display:block}
-  .maphud{position:absolute;left:4vw;bottom:5vh;width:min(300px,60vw);padding:12px 14px}
+  /* ============ 03 全景：星空下的小鎮 ============ */
+  #map{height:100vh;position:relative;overflow:hidden;background:#071c28}
+  .skycv{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+  .mapwrap{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center}
+  #mapCv{display:block;image-rendering:pixelated}
+  .mdesk{position:absolute;left:0;right:0;bottom:0;height:18vh;background:#5a3a2e;
+    background-image:repeating-linear-gradient(90deg,transparent 0 118px,#4c3026 118px 122px);border-top:6px solid #6e4636}
+  .mtw{position:absolute;left:3vw;bottom:5vh;width:min(19vw,250px);z-index:2}
+  .mtw canvas{width:100%;display:block;image-rendering:pixelated}
+  .mtw .paper .ptext{font-size:clamp(10px,1.05vw,14px)}
+  .maphud{position:absolute;left:calc(5vw + min(19vw,250px));bottom:3vh;width:min(380px,40vw);padding:12px 14px}
   .maphud .t{font-family:var(--px);font-size:12px;color:var(--muted);letter-spacing:.1em}
-  .maphud .big2{font-family:var(--px);font-size:16px;margin:4px 0 6px}
-  .maphud .hint{font-size:12.5px;color:var(--violet)}
+  .maphud .big2{font-family:var(--px);font-size:17px;margin:4px 0 6px}
+  .maphud .row{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;border-top:1px dashed var(--line)}
+  .maphud .row button{color:var(--lamp);font-family:var(--px)}
+  .maphud .hint{font-size:12.5px;color:var(--violet);margin-top:4px}
   .zoom{display:flex;gap:14px;margin-top:8px}
   .zoom button{font-family:var(--px);font-size:13px;color:var(--lamp)}
-  @media (max-width:760px){ .maphud{bottom:3vh;left:4vw;right:4vw;width:auto} #map{align-items:flex-start;padding-top:9vh;padding-bottom:0} }
+  @media (max-width:760px){
+    .mdesk{height:21vh}
+    .mtw{left:2vw;bottom:6vh;width:31vw}
+    .mtw .paper .ptext{font-size:8px;left:8%;right:4%}
+    .maphud{left:35vw;right:3vw;width:auto;bottom:1.5vh;padding:9px 10px}
+    .maphud .t{font-size:10.5px} .maphud .big2{font-size:13.5px;margin:2px 0 3px}
+    .maphud .row{font-size:12.5px;padding:3px 0} .maphud .hint{display:none} .zoom{margin-top:4px}
+  }
 
   /* ============ 04 橫向巡房 ============ */
   #tour{height:100vh;overflow:hidden}
@@ -219,12 +234,65 @@
   .mini .held{background:#4a3a20;color:var(--amber);animation:blink 1s steps(2) infinite}
   .mini .me{box-shadow:inset 0 0 0 2px var(--amber)}
 
-  /* ============ 07 晚安 ============ */
-  #night{height:130vh;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6vh}
-  .nightbox{width:min(520px,90vw);text-align:center;pointer-events:auto}
-  .nightbox .machine2{position:relative;width:min(300px,70vw);margin:0 auto}
-  .nightbox .machine2 canvas{width:100%;display:block}
-  .nightbox .paper{bottom:73%;height:58%}
+  /* ============ 07 晚安：桌上的地球儀 ============ */
+  #night{height:100vh;position:relative;overflow:hidden}
+  .nscene{position:absolute;inset:0;background:#241c22;overflow:hidden;pointer-events:auto}
+  .nwin{position:absolute;left:9vw;top:10vh;width:min(26vw,380px);aspect-ratio:380/300;box-shadow:0 0 0 10px #6B4A36,0 16px 0 0 #4A3428;overflow:hidden}
+  .nwin canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .nwin i{position:absolute;background:#6B4A36}
+  .nwin .mv{left:calc(50% - 4px);top:0;bottom:0;width:8px} .nwin .mh{top:calc(50% - 4px);left:0;right:0;height:8px}
+  .nlamp{position:absolute;right:9%;top:0;width:min(11vw,150px);image-rendering:pixelated}
+  .ncone{position:absolute;right:3%;top:0;width:70%;height:100%;pointer-events:none;
+    background:linear-gradient(200deg,rgba(255,217,160,.18),rgba(255,217,160,.04) 55%,transparent 75%);clip-path:polygon(78% 9%,92% 9%,100% 100%,8% 100%)}
+  .ndesk{position:absolute;left:0;right:0;bottom:0;height:21%;background:#5a3a2e;
+    background-image:repeating-linear-gradient(90deg,transparent 0 118px,#4c3026 118px 122px);border-top:6px solid #6e4636}
+  .nglow{position:absolute;left:62.5%;bottom:22%;width:70vh;height:70vh;transform:translate(-50%,20%);border-radius:50%;
+    background:radial-gradient(closest-side,rgba(255,214,150,.16),rgba(255,214,150,0));pointer-events:none}
+  .nglobe{position:absolute;left:62.5%;bottom:calc(21% - 1vh);height:66vh;aspect-ratio:180/206;transform:translateX(-50%);image-rendering:pixelated}
+  #night .machine2{position:absolute;left:8vw;bottom:19%;width:min(22vw,320px);margin:0}
+  #night .machine2 canvas{width:100%;display:block}
+  #night .paper{bottom:73%;height:58%}
+  .ncards{position:absolute;left:calc(9vw + min(22vw,320px));bottom:9%;display:flex}
+  .ncards div{flex:none;width:min(9vw,126px);padding:4px 4px 14px;background:var(--paper);box-shadow:0 4px 0 0 rgba(0,0,0,.25);margin-left:-1.6vw}
+  .ncards canvas{width:100%;display:block;image-rendering:pixelated}
+  #night .foot{position:absolute;left:0;right:0;bottom:2.5vh;margin:0;color:#a99fc4}
+  @media (max-width:760px){
+    .nwin{left:9vw;top:9vh;width:36vw}
+    .nlamp{right:8%;width:20vw}
+    .ndesk{height:24%}
+    .nglobe{left:50%;bottom:calc(24% - 1vh);height:auto;width:84vw}
+    .nglow{left:50%;width:90vw;height:90vw}
+    #night .machine2{left:4vw;bottom:15%;width:46vw}
+    .ncards{left:auto;right:6vw;bottom:13%}
+    .ncards div{width:15vw;margin-left:-4vw}
+    #night .foot{flex-direction:column;gap:4px;align-items:center;font-size:12px}
+  }
+
+  /* ============ 圖鑑：打字機打出來的收藏紙 ============ */
+  .dex{position:relative;width:min(880px,100%);display:flex;flex-direction:column;align-items:center}
+  .dexpaper{position:relative;width:100%;max-height:min(74vh,760px);overflow:auto;background:var(--paper);color:var(--paperInk);padding:26px 34px 70px;
+    background-image:repeating-linear-gradient(180deg,transparent 0 31px,rgba(150,120,90,.10) 31px 32px);box-shadow:0 8px 0 0 rgba(0,0,0,.2)}
+  .dexhead{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--px)}
+  .dexhead span:first-child{font-size:24px} .dexhead span:last-child{font-size:19px}
+  .dexsub{font-family:var(--px);font-size:13px;color:#6b5a4c;margin:6px 0 14px}
+  .dexgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px}
+  .de{position:relative;text-align:center;font-family:var(--px)}
+  .de canvas{display:block;margin:0 auto;width:104px;height:101px;image-rendering:pixelated}
+  .de canvas + .dn,.de .stamp + .dn{margin-top:-14px}
+  .de .dn{font-size:13px;color:#8a7f72} .de.got .dn{color:var(--paperInk)}
+  .de .ds{font-size:11px;color:#6b5a4c}
+  .de .dq{font-size:19px;color:#a89a88;line-height:1.1}
+  .de .stamp{position:absolute;right:12%;top:4px;transform:rotate(-12deg);border:2px solid #c0503f;color:#c0503f;font-size:11px;padding:1px 4px;font-weight:400}
+  .de.more{display:flex;align-items:center;justify-content:center;font-size:13px;color:#a89a88;line-height:1.7;min-height:120px}
+  .dexx{position:absolute;right:12px;top:10px;font-family:var(--px);font-size:14px;color:var(--paperInk);z-index:2}
+  #dexTw{width:min(440px,74vw);display:block;margin-top:-58px;position:relative;image-rendering:pixelated;pointer-events:none}
+  @media (max-width:760px){
+    .dexpaper{padding:20px 14px 56px;max-height:78vh} .dexhead span:first-child{font-size:19px} .dexhead span:last-child{font-size:16px}
+    .dexhead{margin-top:20px} .dexsub{font-size:11px} .dexgrid{grid-template-columns:repeat(2,1fr)} .de .dn{font-size:11.5px} .de .ds{font-size:10px}
+    #dexTw{margin-top:-40px}
+  }
+
+  /* 頁尾 */
   .foot{margin-top:26px;font-family:var(--px);font-size:13px;color:var(--muted);display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
   .foot button{color:var(--lamp);font-family:var(--px)}
 
@@ -2706,7 +2774,7 @@ function worldView() {
 
   <nav id="menu"><button class="tag pxbox" id="mTag"><canvas id="mGhost"></canvas>MENU ▾</button>
     <div class="pan pxbox" id="mPan"><ul id="mList">
-      <li data-go="about">ABOUT</li><li data-go="map">全景</li><li data-go="tour">巡房</li><li data-go="planet">小星球</li><li data-go="find">找空位・<span class="nE">-</span></li>
+      <li data-go="about">ABOUT</li><li data-go="map">全景</li><li data-go="tour">巡房</li><li data-go="find">找空位・<span class="nE">-</span></li>
       <li data-go="rooms">我的房間收藏</li><li data-go="how">使用說明書</li><li data-go="night">晚安</li><li data-go="sound" id="mSnd">♪ 聲音 開</li></ul>
       <div class="mini" id="mini"></div></div></nav>
 
@@ -2726,26 +2794,27 @@ function worldView() {
     <div class="paperFull" id="paperFull"><div class="ptext" id="ptext2"></div></div>
   </div></section>
 
-  <section id="map"><div class="mapwrap" id="mapWrap"><canvas id="mapCv" class="ui"></canvas></div>
-    <div class="maphud pxbox ui"><div class="t">全景 · ${esc(PLACE_NAME)}</div><div class="big2" id="mapLine"></div>
-      <div class="hint">滑過房間看看大家在做什麼，點暗著的座位可以保留。</div>
-      <div class="zoom"><button id="zIn">⊕ 放大巡房</button><button id="zOut">⊖ 縮小成星球</button></div></div></section>
+  <section id="map"><canvas id="skyCv" class="skycv"></canvas>
+    <div class="mapwrap" id="mapWrap"><canvas id="mapCv" class="ui"></canvas></div>
+    <div class="mdesk"></div>
+    <div class="mtw"><div class="paper"><div class="ptext" id="ptext4"></div></div><canvas id="twCv3"></canvas></div>
+    <div class="maphud pxbox ui"><div class="t">全景 · ${esc(PLACE_NAME)} · ☾ <span id="clk">${hhmm()}</span></div><div class="big2" id="mapLine"></div>
+      <div class="row"><span>空座位</span><button id="findBtn">找空位 <span class="nE">-</span> ▸</button></div>
+      <div class="hint">亮燈＝有人在讀書。點暗著的房間，先幫自己留著。</div>
+      <div class="zoom"><button id="zIn">⊕ 放大巡房</button></div></div></section>
 
   <section id="tour"><div class="track ui" id="track">${tourHTML()}</div>
     <div class="thint">← 左右滑動，一間一間看 →</div>
     <button class="tnav l pxbox ui" id="tPrev" aria-label="上一間">◀</button><button class="tnav r pxbox ui" id="tNext" aria-label="下一間">▶</button>
     <div class="tbar ui" id="tbar"></div></section>
 
-  <section id="planet"><div class="hud pxbox ui" id="hud">
-    <div class="t">${esc(PLACE_NAME)} · ☾ <span id="clk">${hhmm()}</span></div>
-    <div class="big">這是一顆小星球<br><span id="litLine"></span></div>
-    <div class="row"><span>亮著的燈</span><span id="nLit">-</span></div>
-    <div class="row"><span>空座位</span><button id="findBtn">找空位 <span class="nE">-</span> ▸</button></div>
-    <div class="hint" id="hudHint">點一個暗著的座位，先幫自己留著。拖曳可以轉動星球。</div>
-  </div></section>
-
-  <section id="night"><div class="nightbox">
+  <section id="night"><div class="nscene">
+    <div class="nwin"><canvas id="winCv"></canvas><i class="mv"></i><i class="mh"></i></div>
+    <div class="ncone"></div><canvas id="lampCv2" class="nlamp"></canvas>
+    <div class="ndesk"></div><div class="nglow"></div>
+    <canvas id="globeCv" class="nglobe" width="180" height="206"></canvas>
     <div class="machine2"><div class="paper"><div class="ptext" id="ptext3"></div></div><canvas id="twCv2"></canvas></div>
+    <div class="ncards" id="ncards"></div>
     <div class="foot"><span>${esc(PLACE_NAME)}</span><span>基本設計進階A · 2026</span><button id="toTop">↺ 回到開頭</button></div>
   </div></section>
   </main>
@@ -2800,16 +2869,17 @@ function setupWorld() {
   };
 
   // ---------- 動畫迴圈：打字機、前景、舞台 ----------
-  const tw = $("#twCv"), tw2 = $("#twCv2"), fg = $("#fgCv");
+  const tw = $("#twCv"), tw2 = $("#twCv2"), tw3 = $("#twCv3"), fg = $("#fgCv");
   let last = performance.now();
   const loop = (ms) => {
     const t = ms / 1000, dt = Math.min(.1, (ms - last) / 1000); last = ms;
     typing = Math.max(0, typing - dt);
     if (S.flash > 0) S.flash -= dt;
     if (!dragging && S.sky > .9 && S.dive === 0) S.spin += dt * .02;
-    drawTypewriter(tw, t); drawTypewriter(tw2, t, S.night > .5); drawFg(fg, t);
+    drawTypewriter(tw, t); drawTypewriter(tw2, t); drawTypewriter(tw3, t); drawFg(fg, t);
+    const dxt = $("#dexTw"); if (dxt) drawTypewriter(dxt, t);
     roomBudget = 1;
-    drawStage(t); drawMap(t); drawTour(t);
+    drawStage(t); drawMap(t); drawTour(t); drawGlobe(t);
     if (bookOpen && t - bookAt > 1 / 15) { drawBook(t); bookAt = t; }
     if (revealCv && t - (revealCv.at || 0) > 1 / 12) { drawRoom(revealCv.cv, revealCv.room, "used", t); revealCv.at = t; }
     requestAnimationFrame(loop);
@@ -2865,14 +2935,12 @@ function setupWorld() {
   addEventListener("keydown", e => { const r = trk.getBoundingClientRect(); if (r.top > innerHeight * .4 || r.bottom < innerHeight * .6 || bookOpen) return;
     if (e.key === "ArrowRight") { tourGo(tourCur + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { tourGo(tourCur - 1); e.preventDefault(); } });
   setTourCur(0);
-  // 05 星球：從小變大、從暗變亮
-  gsap.fromTo(S, { pl: 0, scale: .45 }, { pl: 1, scale: 1, ease: "power3.out", immediateRender: false, scrollTrigger: { trigger: "#planet", start: "top bottom", end: "top top", scrub: 1 } });
-  ScrollTrigger.create({ trigger: "#planet", start: "top top", end: "+=240%", pin: true, scrub: 1,
-    onUpdate: (self) => { S.scrollRot = self.progress * Math.PI * 1.5; },
-    onToggle: (self) => { $("#hud").classList.toggle("show", self.isActive); if (!self.isActive) hideCard(); } });
-  gsap.timeline({ scrollTrigger: { trigger: "#night", start: "top bottom", end: "bottom bottom", scrub: 1,
-      onEnter: () => { if (!$("#ptext3").dataset.typed) { $("#ptext3").dataset.typed = 1; setTimeout(() => typeInto($("#ptext3"), "晚安，\n明天見。", 70), 600); } } } })
-    .fromTo(S, { scale: 1, cy: .5, night: 0 }, { scale: .36, cy: .2, night: 1, ease: "power3.inOut", immediateRender: false });
+  // 07 晚安：桌上的地球儀
+  drawLamp($("#lampCv2"), true);
+  drawSky($("#winCv"), 127, 100, .92, -.15, 5);
+  gsap.fromTo(".nglobe", { y: 60, opacity: 0 }, { y: 0, opacity: 1, ease: "power2.out", scrollTrigger: { trigger: "#night", start: "top 85%", end: "top 25%", scrub: 1 } });
+  ScrollTrigger.create({ trigger: "#night", start: "top 55%",
+    onEnter: () => { nightCards(); if (!$("#ptext3").dataset.typed) { $("#ptext3").dataset.typed = 1; setTimeout(() => typeInto($("#ptext3"), "晚安，\n明天見。", 70), 300); } } });
   $("#toTop").onclick = () => { $("#ptext3").dataset.typed = ""; $("#ptext2").dataset.typed = ""; scrollTo({ top: 0, behavior: "smooth" }); };
 
   // ---------- 遊戲選單（鍵盤 ↑↓ 也可以） ----------
@@ -2916,7 +2984,7 @@ function setupWorld() {
     else { cardPinned = true; showCard(k, e.clientX, e.clientY); }
   });
   $("#findBtn").onclick = () => goTo("find");
-  $("#zIn").onclick = () => goTo("tour"); $("#zOut").onclick = () => goTo("planet");
+  $("#zIn").onclick = () => goTo("tour");
   const mc = $("#mapCv");
   mc.addEventListener("pointermove", e => {
     const k = mapHit(e);
@@ -2935,48 +3003,103 @@ function setupWorld() {
 let dragging = null, cardPinned = false;
 const pinST = (sel) => ScrollTrigger.getAll().find(s => s.trigger === $(sel) && s.vars.pin);
 function goTo(what, idx = 0) {
-  const planetTop = () => { const st = pinST("#planet"); return st ? st.start + 2 : innerHeight * 3; };
-  if (what === "map") { const st = pinST("#map"); scrollTo({ top: st ? st.start + 2 : innerHeight * 3, behavior: "smooth" }); }
+  const mapTop = () => { const st = pinST("#map"); return st ? st.start + 2 : innerHeight * 3; };
+  if (what === "map" || what === "planet") scrollTo({ top: mapTop(), behavior: "smooth" });
   if (what === "tour") { const el = $("#tour"); scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "smooth" }); setTimeout(() => tourGo(idx), 500); }
   if (what === "about") scrollTo({ top: 0, behavior: "smooth" });
-  if (what === "planet") scrollTo({ top: planetTop(), behavior: "smooth" });
-  if (what === "find") { scrollTo({ top: planetTop(), behavior: "smooth" }); setTimeout(() => { S.flash = 3; }, 700); }
+  if (what === "find") { scrollTo({ top: mapTop(), behavior: "smooth" }); setTimeout(() => { S.flash = 3; }, 700); }
   if (what === "night") scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   if (what === "rooms") showRooms();
   if (what === "how") showHow();
 }
 function focusSeat(id) {
-  goTo("planet");
+  goTo("map");
   const k = SEATS.findIndex(s => s.id === id);
   setTimeout(() => {
-    const g = planetGeom(); const target = -k * 2 * Math.PI / SEATS.length - S.scrollRot - S.spin;
-    gsap.to(S, { rotOff: nearest(S.rotOff, target), duration: .8, ease: "power3.inOut", onComplete: () => {
-      const [x, y] = seatScreen(k, planetGeom()); cardPinned = true; showCard(k, x / DPR, y / DPR); } });
-    void g;
-  }, 650);
+    const r = $("#mapCv").getBoundingClientRect(), [px, py] = MAPV.pos[k] || [0, 0];
+    cardPinned = true; showCard(k, r.left + px * MAPV.scale, r.top + (py - 55) * MAPV.scale, "map");
+  }, 900);
 }
 const nearest = (from, to) => { const TAU = Math.PI * 2; return from + ((((to - from) % TAU) + TAU + Math.PI) % TAU - Math.PI); };
 
 // =====================================================================
-//  03 全景：等角房間浮在夜空裡，用樓梯和梯子串起來
+//  03 全景：星空下的小鎮。房間用木橋、梯子串起來，之後加座位就往外長
 // =====================================================================
-const MAPV = { W: 0, H: 0, pos: [], portrait: null, scale: 1, cols: 4, hover: null };
+const MAPV = { W: 0, H: 0, pos: [], portrait: null, scale: 1, cols: 4, hover: null, links: [], lads: [], outs: [], bulbs: [], walks: [] };
+const LCN = (p) => [p[0] - 60, p[1] - 30], RCN = (p) => [p[0] + 60, p[1] - 30];
+const LINKC = [["#B05C3E", "#CD7650", "#783C2A"], ["#70723A", "#888A48", "#525428"], ["#4E6C88", "#6282A0", "#364C62"], ["#964A34", "#B06042", "#683224"]];
+function mapDeskH() { return innerHeight * (innerWidth <= 760 ? .21 : .18); }
 function mapLayout() {
-  const portrait = innerHeight > innerWidth * 1.1;
+  const portrait = innerHeight > innerWidth * 1.1, N = SEATS.length;
   MAPV.portrait = portrait;
-  const cols = portrait ? 2 : 4, dx = portrait ? 196 : 205, dy = portrait ? 186 : 218;
+  const cols = portrait ? 3 : (N <= 8 ? 4 : 5), P = [];
+  for (let i = 0; i < N; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    P.push(portrait ? [c * 125, r * 128 + (c === 1 ? 62 : 0)]
+                    : [c * 131 + (r % 2 ? 65 : 0), r * 127 + (c % 2 ? 20 : 0) + ((r + c) % 3 === 0 ? -9 : 0)]);
+  }
   MAPV.cols = cols;
-  MAPV.pos = SEATS.map((s, k) => { const c = k % cols, r = Math.floor(k / cols);
-    return [100 + c * dx + (portrait ? 0 : (r % 2) * 100), 132 + r * dy + (c % 2) * (portrait ? 48 : 30)]; });
-  MAPV.W = Math.max(...MAPV.pos.map(p => p[0])) + 100;
-  MAPV.H = Math.max(...MAPV.pos.map(p => p[1])) + 56;
+  // 內容的範圍（房間左右角 ±60、上面的座位牌、往外的樓梯）
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const cw = Math.max(...xs) - Math.min(...xs) + (portrait ? 150 : 190), chh = Math.max(...ys) - Math.min(...ys) + 172;
+  const availH = innerHeight - mapDeskH() - (portrait ? innerHeight * .03 : 0);
+  const sc = Math.min(innerWidth * (portrait ? 1 : .94) / cw, availH / chh, portrait ? 2 : 2.6);
+  MAPV.scale = sc; MAPV.W = Math.round(innerWidth / sc); MAPV.H = Math.round(availH / sc);
+  const ox = (MAPV.W - (Math.max(...xs) + Math.min(...xs))) / 2, oy = Math.max(132, (MAPV.H - chh) / 2 + 132) - Math.min(...ys);
+  MAPV.pos = P.map(p => [Math.round(p[0] + ox), Math.round(p[1] + oy)]);
+  const Q = MAPV.pos, W = MAPV.W, rowOf = (i) => Math.floor(i / cols);
+  MAPV.links = []; MAPV.lads = []; MAPV.outs = [];
+  Q.forEach((p, i) => {
+    if (i + 1 < N && rowOf(i + 1) === rowOf(i)) MAPV.links.push([RCN(p), LCN(Q[i + 1]), LINKC[i % 4]]);       // 同一排：木橋
+    if (i + cols < N) {                                                                                          // 往下一排：梯子
+      const x = p[0] + (portrait ? (i % 2 ? 8 : -8) : (rowOf(i) % 2 ? -8 : 8));
+      MAPV.lads.push([x, p[1] + 2, Q[i + cols][1] - (portrait ? 94 : 70)]);
+    }
+  });
+  // 兩側往外的長樓梯：之後可以再加房間
+  const nR = Math.ceil(N / cols), first = (r) => Q[r * cols], last = (r) => Q[Math.min(N - 1, r * cols + cols - 1)];
+  const out = (p, dir, dy, ci) => { const a = dir < 0 ? LCN(p) : RCN(p); MAPV.outs.push([a, [dir < 0 ? 0 : W, a[1] + dy], LINKC[ci], dir]); };
+  out(first(0), -1, 46, 0); out(last(0), 1, -50, 1);
+  if (nR > 1) { out(first(nR - 1), -1, 40, 2); out(last(nR - 1), 1, 44, 3); }
+  MAPV.bulbs = [.12, .31, .52, .7, .9].map((f, i) => [Math.round(W * f), [70, 52, 96, 60, 110][i] * (portrait ? .7 : 1)]);
+  MAPV.walks = [...MAPV.links.map(l => ({ a: [l[0][0] + 3, l[0][1] + 1], b: [l[1][0] + 3, l[1][1] + 1] })),
+                ...MAPV.outs.map(o => ({ a: [o[0][0] + 3, o[0][1] + 1], b: [o[0][0] + (o[1][0] - o[0][0]) * .7 + 3, o[0][1] + (o[1][1] - o[0][1]) * .7 + 1] })),
+                ...MAPV.lads.map(l => ({ a: [l[0], l[1] + 14], b: [l[0], l[2] + 4], up: true }))];
 }
 function fitMap() {
   const cv = $("#mapCv"); if (!cv) return;
   mapLayout();
   cv.width = MAPV.W; cv.height = MAPV.H;
-  const sc = MAPV.portrait ? Math.min(innerWidth * .96 / MAPV.W, innerHeight * .72 / MAPV.H) : Math.min(innerWidth * .8 / MAPV.W, innerHeight * .68 / MAPV.H);
-  MAPV.scale = sc; cv.style.width = Math.round(MAPV.W * sc) + "px"; cv.style.height = Math.round(MAPV.H * sc) + "px";
+  cv.style.width = Math.round(MAPV.W * MAPV.scale) + "px"; cv.style.height = Math.round(MAPV.H * MAPV.scale) + "px";
+  const sk = $("#skyCv"); if (sk) drawSky(sk, Math.ceil(innerWidth / 3), Math.ceil(innerHeight / 3), .82, -.08, 3);
+}
+// 像素夜空＋星軌（一圈一圈繞著畫面外的北極星）
+function drawSky(cv, w, h, fx, fy, seed) {
+  cv.width = w; cv.height = h;
+  const c = cv.getContext("2d"), img = c.createImageData(w, h), d = img.data, cx = w * fx, cy = h * fy;
+  let s = seed * 9973 + 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const tones = [[7, 28, 40], [11, 38, 51], [15, 49, 64], [20, 59, 75], [26, 71, 87], [32, 82, 98]], B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const t = (y / h) * .85 + (1 - Math.hypot(x - cx, y - cy) / (w * 1.6)) * .25;
+    const i = Math.max(0, Math.min(5, Math.floor(t * 5.2 + B[(x & 3) + ((y & 3) << 2)] / 16 - .5))), o = (y * w + x) * 4;
+    d[o] = tones[i][0]; d[o + 1] = tones[i][1]; d[o + 2] = tones[i][2]; d[o + 3] = 255;
+  }
+  const rmax = Math.hypot(w, h) * 1.25;
+  for (let r = 8; r < rmax; r += 2) {
+    const k = Math.floor(rnd() * 3);
+    for (let j = 0; j < k; j++) {
+      const a0 = rnd() * Math.PI * 2, L = (.03 + rnd() * .19) * (r > 60 ? 1 : 2), br = [70, 95, 120, 150, 185][Math.floor(rnd() * 5)];
+      const col = [br, Math.min(255, br + 8), Math.min(255, br + 4)], n = Math.floor(r * L) + 1;
+      for (let q = 0; q < n; q++) {
+        const a = a0 + L * q / n, x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const f = .35 + .65 * q / n, o = (y * w + x) * 4;
+        for (let ch = 0; ch < 3; ch++) d[o + ch] = d[o + ch] * (1 - f) + col[ch] * f;
+      }
+    }
+  }
+  for (let i = 0; i < w * h / 900; i++) { const o = (Math.floor(rnd() * h) * w + Math.floor(rnd() * w)) * 4; d[o] = 255; d[o + 1] = 246; d[o + 2] = 220; }
+  c.putImageData(img, 0, 0);
 }
 function pxPoly(ctx, pts, col) {           // 像素多邊形（不反鋸齒）
   let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
@@ -2992,47 +3115,65 @@ function pxLine(ctx, x1, y1, x2, y2, col, w = 1) {
   ctx.fillStyle = col; const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) | 0;
   for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(x1 + (x2 - x1) * i / (n || 1)), Math.round(y1 + (y2 - y1) * i / (n || 1)), w, w);
 }
-function island(ctx, x, y) {                // 房間底下的浮島
-  pxPoly(ctx, [[x - 62, y - 31], [x - 34, y + 16], [x - 8, y + 40], [x + 10, y + 34], [x + 36, y + 14], [x + 62, y - 31]], "#4A3428");
-  pxPoly(ctx, [[x - 62, y - 31], [x - 30, y + 8], [x, y + 22], [x + 30, y + 8], [x + 62, y - 31]], "#5A3E30");
-  pxPoly(ctx, [[x - 62, y - 31], [x, y], [x + 62, y - 31], [x + 62, y - 27], [x, y + 4], [x - 62, y - 27]], "#5FA867");
-  ctx.fillStyle = "#3F7A45"; for (let k = -2; k <= 2; k++) ctx.fillRect(x + k * 9, y + 6 + Math.abs(k) * -3, 1, 4 + (k & 1) * 3);   // 垂下來的根
-  ctx.fillStyle = "#7CF2C2"; ctx.fillRect(x - 14, y + 14, 2, 2); ctx.fillStyle = "#C58BFF"; ctx.fillRect(x + 16, y + 6, 2, 2);
+function mStair(ctx, a, b, col, steps) {     // 有厚度的木頭樓梯／木橋
+  const dx = 6, dy = 3;
+  pxPoly(ctx, [[a[0], a[1] + 2], [b[0], b[1] + 2], [b[0] + dx, b[1] + dy + 2], [a[0] + dx, a[1] + dy + 2]], col[2]);
+  pxPoly(ctx, [a, b, [b[0] + dx, b[1] + dy], [a[0] + dx, a[1] + dy]], col[0]);
+  if (!steps) return;
+  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+  for (let i = 1; i < n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; pxLine(ctx, x, y, x + dx, y + dy, col[1]); }
 }
-function stair(ctx, a, b) {                 // 同一排：木頭樓梯
-  const x1 = a[0] + 58, y1 = a[1] - 28, x2 = b[0] - 58, y2 = b[1] - 28, n = Math.max(3, Math.round(Math.hypot(x2 - x1, y2 - y1) / 8));
-  for (let i = 0; i <= n; i++) { const x = Math.round(x1 + (x2 - x1) * i / n), y = Math.round(y1 + (y2 - y1) * i / n);
-    ctx.fillStyle = "#8A5A44"; ctx.fillRect(x - 3, y + 2, 8, 2); ctx.fillStyle = "#C9A27A"; ctx.fillRect(x - 3, y, 8, 2);
-    if (i % 3 === 0) { ctx.fillStyle = "#6B4A36"; ctx.fillRect(x, y - 8, 2, 8); } }
-  pxLine(ctx, x1, y1 - 8, x2, y2 - 8, "#6B4A36");
+function mLadder(ctx, x, y1, y2) {
+  pxLine(ctx, x - 3, y1, x - 3, y2, "#D68A2E"); pxLine(ctx, x + 3, y1, x + 3, y2, "#D68A2E");
+  for (let y = y1 + 2; y < y2; y += 4) pxLine(ctx, x - 2, y, x + 2, y, "#965A1E");
 }
-function ladder(ctx, a, b) {                // 上下排：梯子
-  const x1 = a[0], y1 = a[1] + 30, x2 = b[0], y2 = b[1] - 106;
-  pxLine(ctx, x1 - 4, y1, x2 - 4, y2, "#C9A27A", 2); pxLine(ctx, x1 + 4, y1, x2 + 4, y2, "#C9A27A", 2);
-  const n = Math.round(Math.hypot(x2 - x1, y2 - y1) / 7);
-  for (let i = 1; i < n; i++) { const x = x1 + (x2 - x1) * i / n, y = y1 + (y2 - y1) * i / n; pxLine(ctx, x - 4, y, x + 5, y, "#8A5A44"); }
+// 空座位：看不清楚家具的暗房間（保留中＝琥珀色的邊）
+const darkCache = {};
+function darkRoom(held) {
+  const key = held ? "h" : "e"; if (darkCache[key]) return darkCache[key];
+  const g = ROOMS.raw(12, { t: 2.1, resident: false, lampMul: 0 }), d = g.d, W = RW, H = RH, out = new Uint8ClampedArray(W * H * 4);
+  const A = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * 4; if (!d[o + 3]) continue;
+    if (!A(x + 1, y) || !A(x - 1, y) || !A(x, y + 1) || !A(x, y - 1)) { const e = held ? [255, 179, 71] : [70, 78, 104]; out[o] = e[0]; out[o + 1] = e[1]; out[o + 2] = e[2]; }
+    else { const v = (d[o] * .3 + d[o + 1] * .55 + d[o + 2] * .15) * .13; out[o] = 14 + v * .7; out[o + 1] = 20 + v * .8; out[o + 2] = 32 + v; }
+    out[o + 3] = 255;
+  }
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
+  return (darkCache[key] = cv);
 }
 function drawMap(t) {
   const cv = $("#mapCv"); if (!cv) return;
   const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
-  const ctx = cv.getContext("2d"), P = MAPV.pos, c = MAPV.cols;
+  const ctx = cv.getContext("2d"), P = MAPV.pos;
   ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, MAPV.W, MAPV.H);
-  SEATS.forEach((s, k) => { if (k + c < SEATS.length) ladder(ctx, P[k], P[k + c]); });
-  SEATS.forEach((s, k) => island(ctx, P[k][0], P[k][1]));
-  SEATS.forEach((s, k) => { if ((k + 1) % c) stair(ctx, P[k], P[k + 1]); });
+  for (const [x, L] of MAPV.bulbs) {                                    // 垂下來的小燈泡
+    pxLine(ctx, x, 0, x, L, "#28242a"); ctx.fillStyle = "#FFD36B"; ctx.fillRect(x - 1, L, 3, 3); ctx.fillStyle = "#FFAA3C"; ctx.fillRect(x, L + 3, 1, 1);
+  }
   ctx.globalCompositeOperation = "lighter";
-  SEATS.forEach((s, k) => { if (!litNow(k)) return; const [x, y] = P[k];
-    const g = ctx.createRadialGradient(x, y - 52, 0, x, y - 52, 112); g.addColorStop(0, "rgba(255,214,150,.30)"); g.addColorStop(1, "rgba(255,214,150,0)");
-    ctx.fillStyle = g; ctx.fillRect(x - 112, y - 164, 224, 224); });
+  SEATS.forEach((s, k) => { const st = stateOf(s.id).st; if (st !== "used" && st !== "away") return; const [x, y] = P[k], a = st === "used" ? .30 : .16;
+    const g = ctx.createRadialGradient(x, y - 55, 0, x, y - 55, 100); g.addColorStop(0, `rgba(255,214,150,${a})`); g.addColorStop(1, "rgba(255,214,150,0)");
+    ctx.fillStyle = g; ctx.fillRect(x - 100, y - 155, 200, 200); });
   ctx.globalCompositeOperation = "source-over";
-  SEATS.forEach((s, k) => ctx.drawImage(seatRoom(k, t, 6), P[k][0] - ANX, P[k][1] - ANY));
-  // 小鬼沿著樓梯走來走去
-  const links = []; SEATS.forEach((s, k) => { if ((k + 1) % c) links.push([P[k], P[k + 1]]); });
-  if (links.length) {
-    const u = (t * .08) % links.length, i = Math.floor(u), f = u - i, back = Math.floor(t * .08 / links.length) % 2;
-    const [a, b] = links[back ? links.length - 1 - i : i], ff = back ? 1 - f : f;
-    const x = a[0] + 58 + (b[0] - a[0] - 116) * ff, y = a[1] - 28 + (b[1] - a[1]) * ff;
-    drawGhost(ctx, Math.round(x) - 7, Math.round(y) - 15 - (Math.floor(t * 8) % 2), 2, (t % 4) < .15);
+  for (const [x, y1, y2] of MAPV.lads) mLadder(ctx, x, y1, y2);
+  for (const [a, b, col] of MAPV.links) mStair(ctx, a, b, col, false);
+  for (const [a, b, col] of MAPV.outs) mStair(ctx, a, b, col, true);
+  SEATS.forEach((s, k) => {
+    const st = stateOf(s.id).st;
+    const img = st === "used" || st === "away" ? seatRoom(k, t, 6) : darkRoom(st === "held");
+    ctx.drawImage(img, P[k][0] - ANX, P[k][1] - ANY);
+  });
+  // 小鬼在木橋、樓梯、梯子上走來走去
+  const W = MAPV.walks, nG = Math.min(3, W.length);
+  for (let i = 0; i < nG; i++) {
+    const sp = .09 + i * .025, u = t * sp + i * 1.7, lap = Math.floor(u), f = u - lap, seg = W[(lap * 2 + i * 3) % W.length];
+    const ff = lap % 2 ? 1 - f : f, x = seg.a[0] + (seg.b[0] - seg.a[0]) * ff, y = seg.a[1] + (seg.b[1] - seg.a[1]) * ff;
+    drawGhost(ctx, Math.round(x) - 7, Math.round(y) - 14 - (seg.up ? 0 : Math.floor(t * 6 + i) % 2), 2, ((t + i) % 4) < .15);
+  }
+  ctx.font = "10px DotGothic16, monospace"; ctx.fillStyle = "#8fb3bd"; ctx.textBaseline = "top";
+  if (!MAPV.portrait) for (const [a, b, , dir] of MAPV.outs.slice(0, 2)) {
+    const tx = dir > 0 ? MAPV.W - 62 : 6, ty = Math.max(4, Math.min(MAPV.H - 14, b[1] + (dir > 0 ? 24 : 10)));
+    ctx.fillText(dir > 0 ? "更多座位 →" : "← 更多座位", tx, ty);
   }
   const mine = loadMine();
   SEATS.forEach((s, k) => { const st = stateOf(s.id).st, isMine = (mine && mine.seat === s.id) || (myHold && myHold.seat === s.id);
@@ -3041,7 +3182,7 @@ function drawMap(t) {
 function mapHit(e) {
   const cv = $("#mapCv"), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / MAPV.scale, y = (e.clientY - r.top) / MAPV.scale;
   let best = null, bd = 1e9;
-  MAPV.pos.forEach(([px, py], k) => { const d = Math.hypot(x - px, (y - (py - 52)) * 1.1); if (d < bd) { bd = d; best = k; } });
+  MAPV.pos.forEach(([px, py], k) => { const d = Math.hypot(x - px, (y - (py - 55)) * 1.1); if (d < bd) { bd = d; best = k; } });
   return bd < 62 ? best : null;
 }
 const canBook = (id) => stateOf(id).st === "empty" && !(myHold && myHold.until > now()) && !loadMine();
@@ -3085,6 +3226,100 @@ function drawTour(t) {
     if (cv.width !== RW) { cv.width = RW; cv.height = RH; }
     const c = cv.getContext("2d"); c.clearRect(0, 0, RW, RH); c.drawImage(src, 0, 0); cv.dataset.at = t;
   });
+}
+
+// =====================================================================
+//  07 晚安：桌上的地球儀（上面沒有房間，只有小鬼和房間裡的小東西）
+// =====================================================================
+const GLB = { W: 180, H: 206, cx: 90, cy: 92, R: 60, px: null, over: null, img: null, at: -9, ghost: null };
+const GHEX = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const GOCEAN = ["#5d4a3a", "#8c7354", "#c2a679", "#e8d6ad", "#f6ead0"].map(GHEX), GLAND = ["#3d4a36", "#5b6b48", "#7f8f5e", "#a6b07a", "#c7cc95"].map(GHEX);
+const GPAL = { g: "#5FA867", G: "#3F7A45", b: "#6B4A36", w: "#FBF8F2", o: "#3B2A3F", p: "#F6B3C4", r: "#D9483B", W: "#FFFFFF", c: "#DDEFF5", t: "#7CF2C2",
+  T: "#BFFFE8", y: "#FFE27A", Y: "#FFB347", k: "#F7F0E2", O: "#F08A3C", n: "#5FA867", s: "#F4F9FE", B: "#5A82BC", m: "#9C89B8", l: "#3a3036", L: "#FFF3C4" };
+const GPROPS = [
+  [-160, ["  g  ", " ggg ", "ggGgg", " ggg ", "gGgGg", "  b  ", "  b  "]],     // 樹
+  [-140, [" rWr ", "rrrrr", "  w  ", "  w  "]],                                 // 香菇
+  [-124, [" Y ", "yYy", " k ", " k ", " k ", "kkk"]],                           // 蠟燭
+  [-110, ["rrrr ", "yyyyy", "tttt ", "mmmmm"]],                                 // 一疊書
+  [-102, [" lll ", "lLLLl", " lll ", "  l  ", "  l  ", "  l  ", "  l  ", " lll "]],   // 路燈
+  [-70, ["  s  ", " sBs ", "sBsBs", " BsB ", "sBBBs", "  b  "]],               // 雪松
+  [-55, ["  b  ", " ccc ", "ctTtc", "ctttc", " ccc "]],                         // 盆栽
+  [-40, ["  n  ", " OOO ", "OOOOO", " OOO "]],                                  // 南瓜
+  [-25, ["m   m ", "mmmmm ", "mmmmmm", "mmmmmm"]]];                             // 貓
+function globeVn(x, y) {
+  let s = 0;
+  for (const [a, b, c, f] of [[1.7, .3, 2.1, 1], [3.1, 1.7, .4, .5], [5.3, 2.2, 1.1, .25]]) s += f * Math.sin(x * a + Math.cos(y * b * 1.3) * 2 + c) * Math.cos(y * a * .9 - x * b + c);
+  return s;
+}
+function globeSetup() {
+  const { W, H, cx, cy, R } = GLB, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], L = [.55, -.6, .58];
+  GLB.px = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = (x + .5 - cx) / R, dy = (y + .5 - cy) / R, r2 = dx * dx + dy * dy; if (r2 > 1) continue;
+    const nz = Math.sqrt(1 - r2), lam = Math.max(0, dx * L[0] + dy * L[1] + nz * L[2]);
+    GLB.px.push({ o: (y * W + x) * 4, lon: Math.atan2(dx, nz) + 1.9, lat: Math.asin(Math.max(-1, Math.min(1, -dy))),
+      band: Math.max(0, Math.min(4, Math.floor(lam * 4.6 + B[(x & 3) + ((y & 3) << 2)] / 16 - .3))), rim: r2 > (1 - 2 / R) ** 2 });
+  }
+  // 架子、房間小物、星星：不會動的那一層
+  const ov = document.createElement("canvas"); ov.width = W; ov.height = H;
+  const c = ov.getContext("2d"), Rf = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  for (const [deg, spr] of GPROPS) {
+    const a = deg * Math.PI / 180, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, w = spr[0].length * 2, h = spr.length * 2;
+    spr.forEach((row, r) => [...row].forEach((ch, k) => { if (GPAL[ch]) Rf(Math.floor(x - Math.floor(w / 2) + k * 2), Math.floor(y - h + r * 2 + 2), 2, 2, GPAL[ch]); }));
+  }
+  for (const [x, y] of [[150, 30], [30, 50], [160, 70], [20, 110]]) { Rf(x - 1, y, 3, 1, "rgba(255,243,196,.47)"); Rf(x, y - 1, 1, 3, "rgba(255,243,196,.47)"); Rf(x, y, 1, 1, "#FFF3C4"); }
+  Rf(cx - 4, cy + R + 1, 8, 26, "#8a6a2a"); Rf(cx - 2, cy + R + 1, 2, 26, "#E2C06A");
+  pxPoly(c, [[cx - 25, H - 12], [cx + 25, H - 12], [cx + 33, H - 4], [cx - 33, H - 4]], "#6B4A36");
+  Rf(cx - 33, H - 4, 66, 4, "#4A3428"); Rf(cx - 23, H - 12, 46, 2, "#8A5A44");
+  GLB.over = ov;
+  const gc = document.createElement("canvas"); gc.width = 14; gc.height = 14; drawGhost(gc.getContext("2d"), 0, 0, 2);
+  GLB.ghost = gc.getContext("2d").getImageData(0, 0, 14, 14).data;
+}
+// 小鬼站在地球儀表面：腳踩著球面，用最近點取樣旋轉（保持像素感）
+function globeGhost(d, deg, flip) {
+  const { W, H, cx, cy, R } = GLB, a = deg * Math.PI / 180, fx = cx + Math.cos(a) * (R + 1), fy = cy + Math.sin(a) * (R + 1);
+  const rot = a + Math.PI / 2, cr = Math.cos(rot), sr = Math.sin(rot), G = GLB.ghost;
+  for (let y = Math.floor(fy - 16); y <= fy + 16; y++) for (let x = Math.floor(fx - 16); x <= fx + 16; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const ux = x + .5 - fx, uy = y + .5 - fy, lx = ux * cr + uy * sr, ly = -ux * sr + uy * cr;
+    let sx = Math.floor(lx + 7), sy = Math.floor(ly + 14); if (flip) sx = 13 - sx;
+    if (sx < 0 || sy < 0 || sx > 13 || sy > 13) continue;
+    const s = (sy * 14 + sx) * 4; if (!G[s + 3]) continue;
+    const o = (y * W + x) * 4; d[o] = G[s]; d[o + 1] = G[s + 1]; d[o + 2] = G[s + 2]; d[o + 3] = 255;
+  }
+}
+function drawGlobe(t) {
+  const cv = $("#globeCv"); if (!cv) return;
+  const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || t - GLB.at < .1) return;
+  GLB.at = t;
+  if (!GLB.px) globeSetup();
+  if (cv.width !== GLB.W) { cv.width = GLB.W; cv.height = GLB.H; }
+  const c = cv.getContext("2d");
+  if (!GLB.img) GLB.img = c.createImageData(GLB.W, GLB.H);
+  const d = GLB.img.data; d.fill(0);
+  const rot = t * .12;
+  for (const p of GLB.px) {
+    const lon = p.lon + rot, land = globeVn(lon * 1.6, p.lat * 2.2) > .35;
+    let [R, G, B] = (land ? GLAND : GOCEAN)[p.band];
+    const lg = ((lon * 180 / Math.PI) % 30 + 30) % 30, la = ((p.lat * 180 / Math.PI) % 30 + 30) % 30;
+    if ((lg < 1.6 || la < 1.6) && p.band > 1) { R *= .82; G *= .8; B *= .76; }
+    if (p.rim) { R *= .7; G *= .66; B *= .62; }
+    d[p.o] = R; d[p.o + 1] = G; d[p.o + 2] = B; d[p.o + 3] = 255;
+  }
+  // 三隻小鬼：頂上那隻在書和雪松之間來回，左右兩邊各一隻慢慢繞
+  const pp = (sp, ph) => { const u = (t * sp + ph) % 2; return u < 1 ? u : 2 - u; }, dir = (sp, ph) => ((t * sp + ph) % 2) >= 1;
+  globeGhost(d, -96 + pp(.18, 0) * 22, dir(.18, 0));
+  globeGhost(d, -8 + pp(.11, .6) * 40, !dir(.11, .6));
+  globeGhost(d, 150 + pp(.09, 1.3) * 42, dir(.09, 1.3));
+  c.putImageData(GLB.img, 0, 0);
+  c.drawImage(GLB.over, 0, 0);
+}
+function nightCards() {
+  const box = $("#ncards"); if (!box) return;
+  const list = Object.values(myRooms || {}).filter(r => r && r.room != null).sort((a, b) => (+b.at || 0) - (+a.at || 0));
+  const seen = new Set(), pick = []; for (const r of list) { if (!seen.has(r.room)) { seen.add(r.room); pick.push(r.room); } if (pick.length === 3) break; }
+  box.innerHTML = pick.reverse().map((r, i) => `<div style="transform:rotate(${[-10, 6, -2][i]}deg)"><canvas data-r="${r}"></canvas></div>`).join("");
+  box.querySelectorAll("canvas").forEach(cv => drawRoom(cv, +cv.dataset.r, "used", 0));
 }
 
 // ---------- 座位懸停卡 ----------
@@ -3280,14 +3515,24 @@ function updateRevealFocus() {
 
 // ---------- 收藏、使用說明書 ----------
 function showRooms() {
-  const got = {}; Object.values(myRooms || {}).forEach(r => { got[r.room] = (got[r.room] || 0) + 1; });
+  const got = {}, last = {};
+  Object.values(myRooms || {}).forEach(r => { if (!r || r.room == null) return; got[r.room] = (got[r.room] || 0) + 1; last[r.room] = Math.max(last[r.room] || 0, +r.at || 0); });
+  const md = (ms) => { if (!ms) return ""; const d = new Date(ms); return ` · 最近 ${d.getMonth() + 1}/${String(d.getDate()).padStart(2, "0")}`; };
+  const no = (i) => "No." + String(i + 1).padStart(2, "0");
   const m = $("#modal");
-  m.innerHTML = `<div class="inner pxbox"><div class="t">MY ROOMS</div><div class="nm">我的房間收藏</div>
-    <div class="muted">${Object.keys(got).length} / 11 間 · 每次報到都會抽一間，不能自己選</div>
-    <div class="grid11">${ROOM_LIST.map(r => `<div><canvas data-r="${r}"></canvas>${got[r] ? `${esc(ROOM_NAMES[r])}<br><span class="muted">× ${got[r]}</span>` : `<span class="muted">？？？</span>`}</div>`).join("")}</div>
-    <button class="btn ghost" id="mClose">關閉</button></div>`;
+  m.innerHTML = `<div class="dex"><div class="dexpaper">
+    <button class="dexx" id="mClose">✕ 關閉</button>
+    <div class="dexhead"><span>我的房間圖鑑</span><span>${Object.keys(got).length} / ${ROOM_LIST.length}</span></div>
+    <div class="dexsub">每次報到都會抽一間，不能自己選。蓋了「入住」章的，就是住過的房間。</div>
+    <div class="dexgrid">${ROOM_LIST.map((r, i) => got[r]
+      ? `<div class="de got"><canvas data-r="${r}"></canvas><b class="stamp">入住</b><div class="dn">${no(i)}　${esc(ROOM_NAMES[r])}</div><div class="ds">入住 ${got[r]} 次${md(last[r])}</div></div>`
+      : `<div class="de"><canvas data-r="${r}"></canvas><div class="dn">${no(i)}</div><div class="dq">？</div></div>`).join("")}
+      <div class="de more"><span>還有更多房間<br>正在打字中…<i class="caret"></i></span></div></div>
+  </div><canvas id="dexTw"></canvas></div>`;
   m.querySelectorAll("canvas[data-r]").forEach(cv => { const r = +cv.dataset.r; got[r] ? drawRoom(cv, r, "used", 0) : drawSilhouette(cv, r); });
-  m.classList.remove("hidden"); $("#mClose").onclick = () => m.classList.add("hidden");
+  m.classList.remove("hidden");
+  const close = () => { m.classList.add("hidden"); m.innerHTML = ""; m.onclick = null; };
+  $("#mClose").onclick = close; m.onclick = (e) => { if (e.target === m) close(); };
 }
 function showHow() {
   const m = $("#modal");
@@ -3307,13 +3552,12 @@ function typeIntro() {
 function renderWorld() {
   const nE = countEmpty(), nL = lightsOn();
   document.querySelectorAll(".nE").forEach(e => e.textContent = nE);
-  if ($("#nLit")) { $("#nLit").textContent = `${nL} / ${SEATS.length}`; $("#litLine").textContent = `${SEATS.length} 個座位，${nL} 盞燈亮著`; $("#mapLine").textContent = `${SEATS.length} 個座位，${nL} 盞燈亮著 · ☾ ${hhmm()}`; $("#clk").textContent = hhmm(); }
+  if ($("#mapLine")) { $("#mapLine").textContent = `${SEATS.length} 個座位，${nL} 盞燈亮著`; $("#clk").textContent = hhmm();
+    $("#ptext4").innerHTML = `${SEATS.length} 個座位<br>${nL} 盞燈亮著。`; }
   const mine = loadMine();
   $("#mini").innerHTML = SEATS.map(s => { const { st } = stateOf(s.id); const me = (myHold && myHold.seat === s.id) || (mine && mine.seat === s.id);
     return `<b class="${st}${me ? " me" : ""}" data-id="${s.id}" title="${s.id}・${esc(statusText(s.id))}">${s.id}</b>`; }).join("");
   renderTour();
-  const c = $("#card"); if (c && c.dataset.src === "planet" && c.dataset.k !== "" && c.dataset.k !== undefined && !c.classList.contains("hidden")) {
-    const k = +c.dataset.k, [x, y] = seatScreen(k, planetGeom()); showCard(k, x / DPR, y / DPR); }
   renderMine();
   updateRevealFocus();
 }
