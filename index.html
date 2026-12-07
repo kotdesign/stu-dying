@@ -3386,7 +3386,7 @@ function planCard(k, x, y, below) {
   const w = card.offsetWidth, h = card.offsetHeight;
   card.style.left = Math.min(innerWidth - w - 12, Math.max(12, below ? (innerWidth - w) / 2 : x + 18)) + "px";
   card.style.top = Math.min(innerHeight - h - 12, Math.max(12, below ? y : y - h / 2)) + "px";
-  card.dataset.k = ""; card.dataset.src = "plan";
+  card.dataset.k = ""; card.dataset.src = "plan"; placeCardMobile();
   const bb = $("[data-book]", card); if (bb) bb.onclick = () => openBook(bb.dataset.book);
   const bn = $("[data-near]", card); if (bn) bn.onclick = () => { const q = nearestEmpty(k); if (q !== null) pickSeat(q); };
   const bg = $("[data-g5]", card); if (bg) bg.onclick = () => { MAPV.sel = 4; S.flash = 2.5; const q = nearestEmpty(4 * 12 + 2, true); if (q !== null) pickSeat(q); else hideCard(); };
@@ -3635,6 +3635,13 @@ function mapEnter() {
 }
 
 // ---------- 座位懸停卡 ----------
+// 手機：卡片從下方浮出來；如果下面已經有「我的座位」小卡，就疊在它上面，不要互相擋住
+function placeCardMobile() {
+  const card = $("#card"); if (!card || innerWidth > 760) { if (card) card.style.bottom = ""; return; }
+  const m = $("#mine"), mh = m && !m.classList.contains("hidden") ? m.getBoundingClientRect().height : 0;
+  card.style.bottom = (mh ? mh + Math.max(14, parseFloat(getComputedStyle(m).bottom) || 14) + 10 : innerHeight * .03) + "px";
+  card.style.maxHeight = `calc(100vh - ${card.style.bottom} - 20px)`; card.style.overflowY = "auto";
+}
 function showCard(k, x, y, src = "planet") {
   const s = SEATS[k], { st, offline } = stateOf(s.id), room = roomOf(s.id), card = $("#card");
   const mineHold = myHold && myHold.seat === s.id && myHold.until > now();
@@ -3648,6 +3655,7 @@ function showCard(k, x, y, src = "planet") {
   card.style.left = Math.min(innerWidth - w - 12, Math.max(12, x + 18)) + "px";
   card.style.top = Math.min(innerHeight - h - 12, Math.max(12, y - h / 2)) + "px";
   card.dataset.k = k; card.dataset.src = src;
+  placeCardMobile();
   const b = $("[data-book]", card); if (b) b.onclick = () => openBook(b.dataset.book);
 }
 function hideCard() { cardPinned = false; if (typeof PLAN !== "undefined") PLAN.pick = null; const c = $("#card"); if (c) { c.classList.add("hidden"); c.dataset.k = ""; } }
@@ -3862,6 +3870,7 @@ function typeIntro() {
   typeInto($("#ptext"), n > 0 ? `Hello again!\n歡迎回家，\n你已經收集了 ${n} 間房。` : "Hello World!\n歡迎回家！", 60);
 }
 function renderWorld() {
+  { const c = $("#card"); if (c && !c.classList.contains("hidden")) placeCardMobile(); }
   const nE = countEmpty(), nL = lightsOn();
   document.querySelectorAll(".nE").forEach(e => e.textContent = MODE === "world" ? planSeats().filter(p => planState(p).st === "empty").length : nE);
   if ($("#mapLine")) { const PS = planSeats(), nU = PS.filter(p => planState(p).st === "used").length; $("#mapLine").textContent = `${PS.length} 個座位，${nU} 盞燈亮著`; $("#clk").textContent = hhmm();
