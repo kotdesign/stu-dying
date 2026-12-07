@@ -408,6 +408,7 @@ function stateOf(id) {
   const awayLeft = realLeft === null ? null : realLeft * (dev.awayScale || 1);
   let st = "empty";
   if (dev.occupied) st = dev.away ? (realLeft !== null && realLeft <= 0 ? "empty" : "away") : "used";
+  if (!isReal(id) && dev.occupied && dev.autoUntil && now() > dev.autoUntil) st = "empty";   // 模擬座位：報到 15 分鐘後自動釋放
   if (st === "empty" && holdActive) st = "held";
   return { st, offline, hold: holdActive ? hold : null, dev, awayLeft };
 }
@@ -488,12 +489,13 @@ function makeDemoApi() {
       delete seats[id].hold; myHold = null;
       setTimeout(() => {                                 // 桌上裝置：進房間 → 問要讀多久 → 開始
         Object.assign(seats[id].device, { occupied: true, away: false, room: ROOM_LIST[Math.floor(Math.random() * ROOM_LIST.length)],
-          fphase: "setup", fgoal: 50, fleft: 50, studied: 0, updated: Date.now() }); fire();
+          fphase: "setup", fgoal: 50, fleft: 50, studied: 0, updated: Date.now(), autoUntil: isReal(id) ? 0 : Date.now() + AUTO_RELEASE_MS }); fire();
         setTimeout(() => { const d = seats[id].device; if (d.fphase === "setup") { d.fphase = "run"; fire(); } }, 6000);
       }, 1800);
       fire(); return "ok";
     },
-    async collect(id, room) { rooms["r" + Date.now()] = { seat: id, room, at: Date.now() };
+    async leave(id) { Object.assign(seats[id].device, { occupied: false, away: false, fphase: "off", updated: Date.now() }); fire(); },
+    async collect(id, room, key) { rooms[key || "r" + Date.now()] = { seat: id, room, at: Date.now() };
       try { localStorage.setItem("demoRooms", JSON.stringify(rooms)); } catch (e) {} myRooms = rooms; return room; },
     async report(id, kind, note) { repairs["k" + Date.now()] = { seat: id, kind, note, at: Date.now(), done: false }; fire(); },
     async admin(id, act) { const d = seats[id].device;
@@ -552,10 +554,17 @@ async function makeFirebaseApi() {
       await D.remove(R(`seats/${id}/hold`));
       await D.remove(R(`holds/${hold.by}`));
       if (!isReal(id)) await D.set(R(`seats/${id}/device`), { occupied: true, away: false, fphase: "run", fgoal: 0, fleft: 0, studied: 0,
-        room: ROOM_LIST[Math.floor(Math.random() * ROOM_LIST.length)], updated: D.serverTimestamp() });
+        room: ROOM_LIST[Math.floor(Math.random() * ROOM_LIST.length)], updated: D.serverTimestamp(), autoUntil: Date.now() + AUTO_RELEASE_MS });
       return "ok";
     },
-    async collect(id, room) { await D.push(R(`collections/${uid}`), { seat: id, room, at: D.serverTimestamp() }); return room; },
+    // 手機上按「離開」：模擬座位直接變回空位；實體座位寫一筆離開請求（Processing 讀到就走 L 的流程）
+    async leave(id) {
+      if (!isReal(id)) await D.update(R(`seats/${id}/device`), { occupied: false, away: false, fphase: "off", updated: D.serverTimestamp() });
+      else await D.set(R(`seats/${id}/leave`), { by: uid, at: D.serverTimestamp() });
+    },
+    async collect(id, room, key) {      // key＝這次入住（座位＋報到時間）：同一次入住只會收一筆，重收也只是覆蓋
+      const v = { seat: id, room, at: D.serverTimestamp() };
+      if (key) await D.set(R(`collections/${uid}/${key}`), v); else await D.push(R(`collections/${uid}`), v); return room; },
     async report(id, kind, note) { await D.push(R("repairs"), { seat: id, kind, note: note || "", at: D.serverTimestamp(), done: false }); },
     async admin(id, act) {
       const p = R(`seats/${id}/device`);
@@ -568,6 +577,7 @@ async function makeFirebaseApi() {
     async done(k) { await D.update(R(`repairs/${k}`), { done: true }); },
   };
 }
+const AUTO_RELEASE_MS = 15 * 60000;   // 模擬座位（C～H）報到後幾分鐘自動釋放
 const CHECKIN_MSG = {
   ok: "報到成功！桌上的房間正在打開…",
   wrong: "報到碼不對，再看一次桌上螢幕的 4 個數字。",
@@ -3151,17 +3161,35 @@ function planSeats() {
   PSEATS = [];
   PLAN.groups.forEach((g, gi) => [0, 1].forEach(side => { for (let i = 0; i < 6; i++) {
     const v = r(); let st = v < .62 ? "used" : v < .71 ? "away" : v < .75 ? "held" : v < .775 ? "broken" : "empty";
-    PSEATS.push({ gi, side, i, st, mins: 3 + Math.floor(r() * 40), hEnd: Date.now() + (2 + Math.floor(r() * 13)) * 60000, id: `G${String(gi + 1).padStart(2, "0")}-${side ? "南" : "北"}${i + 1}` });
+    PSEATS.push({ gi, side, i, st, awayEnd: Date.now() + (3 + Math.floor(r() * 40)) * 60000, hEnd: Date.now() + (2 + Math.floor(r() * 13)) * 60000, id: `G${String(gi + 1).padStart(2, "0")}-${side ? "南" : "北"}${i + 1}` });
   } }));
   PSEATS[1 * 12 + 6 + 4].st = "broken"; PSEATS[8 * 12 + 1].st = "broken";   // 展示用：兩個故障的座位
   return PSEATS;
+}
+// 假座位慢慢自己變：有人來、有人走、暫離回來、保留的人報到或放棄
+let PTICK = 0;
+function planTick() {
+  const T = Date.now(); if (T - PTICK < 5000) return; PTICK = T;
+  const all = planSeats(), M = 60000, rnd = Math.random;
+  for (const p of all) {                                   // 先把時間到了的收尾
+    if (p.live || p.st === "broken") continue;
+    if (p.st === "away" && T > p.awayEnd) p.st = rnd() < .6 ? "used" : "empty";
+    if (p.st === "held" && T > p.hEnd) p.st = rnd() < .65 ? "used" : "empty";
+  }
+  for (let n = 0; n < 2; n++) {                            // 每 5 秒隨機兩個位子有動靜
+    const p = all[Math.floor(rnd() * all.length)]; if (p.live || p.st === "broken") continue;
+    const v = rnd();
+    if (p.st === "empty") { if (v < .55) p.st = "used"; else if (v < .7) { p.st = "held"; p.hEnd = T + (5 + Math.floor(rnd() * 10)) * M; } }
+    else if (p.st === "used") { if (v < .3) { p.st = "away"; p.awayEnd = T + (3 + Math.floor(rnd() * 27)) * M; } else if (v < .5) p.st = "empty"; }
+    else if (p.st === "away" && v < .25) p.st = "used";
+  }
 }
 function planState(p) {
   if (p.live === undefined) { p.live = null; for (const [id, [gi, side, i]] of Object.entries(PLAN.live)) if (p.gi === gi && p.side === side && p.i === i && SEATS.find(x => x.id === id)) p.live = id; }
   if (p.live) { const o = stateOf(p.live);
     return { st: o.st, offline: o.offline, mins: o.awayLeft ? Math.max(1, Math.ceil(o.awayLeft / 60000)) : 0, hLeft: o.hold ? o.hold.until - now() : 0,
       live: p.live, real: isReal(p.live) ? p.live : null }; }
-  return { st: p.st, mins: p.mins, hLeft: Math.max(0, p.hEnd - Date.now()) };
+  return { st: p.st, mins: Math.max(1, Math.ceil((p.awayEnd - Date.now()) / 60000)), hLeft: Math.max(0, p.hEnd - Date.now()) };
 }
 function mapLayout() {
   const portrait = innerHeight > innerWidth * 1.1;
@@ -3286,16 +3314,17 @@ function drawCaution(ctx, cx, bottom) {      // cx＝中心，bottom＝腳的位
   CAUTION.front.forEach((row, r) => [...row].forEach((c, k) => { if (c !== ".") { ctx.fillStyle = CAUTION.col[c]; ctx.fillRect(x0 + k, y0 + r, 1, 1); } }));
 }
 // 文字一律畫在高解析度的那一層（像素字型），旋轉的時候字不會跟著轉
-function takenBubble(c, X, Y, u, frac, down) {        // 像素對話框：TAKEN＋保留時間條（15 分鐘）
-  const W = 26 * u, H = 12 * u, x = Math.round(X - W / 2), y = Math.round(down ? Y : Y - H - 3 * u), R = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
-  R(x + u, y, W - 2 * u, H, "#111"); R(x, y + u, W, H - 2 * u, "#111");                       // 黑框（切角）
-  R(x + u, y + u, W - 2 * u, H - 2 * u, "#fff"); R(x + W - 2 * u, y + 2 * u, u, H - 4 * u, "#d6d6d6"); R(x + 2 * u, y + H - 2 * u, W - 4 * u, u, "#d6d6d6");
-  const tx = X - u; if (down) { R(tx, y - 2 * u, 2 * u, 2 * u, "#111"); R(tx + u * .0, y - u, u, u, "#fff"); }
-  else { R(tx, y + H, 2 * u, u, "#111"); R(tx + u, y + H + u, u, u, "#111"); R(tx, y + H - u, u, u, "#fff"); }
-  R(x + 2 * u, y + 2 * u, u, u, "#8fa3c8");                                                    // 左上角小星星
-  c.fillStyle = "#111"; c.font = `${Math.round(4.6 * u)}px DotGothic16, monospace`; c.textAlign = "center"; c.textBaseline = "middle";
-  c.fillText("TAKEN", X, y + 4.6 * u);
-  R(x + 3 * u, y + 8 * u, W - 6 * u, u * 1.4, "#e6e0d2"); R(x + 3 * u, y + 8 * u, (W - 6 * u) * Math.max(0, Math.min(1, frac)), u * 1.4, "#FFB347");
+function takenBubble(c, X, Y, u, frac) {        // 像素對話框：放在座位上（小鬼坐的地方），TAKEN＋保留剩多久（15 分鐘一條）
+  const W = 17 * u, H = 10 * u, x = Math.round(X - W / 2), y = Math.round(Y - H / 2), b = Math.max(1, Math.round(u * .6));
+  const R = (a, bb, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(a), Math.round(bb), Math.round(w), Math.round(h)); };
+  R(x + b, y, W - 2 * b, H, "#111"); R(x, y + b, W, H - 2 * b, "#111");                         // 黑框（切角）
+  R(x + b, y + b, W - 2 * b, H - 2 * b, "#fff");
+  R(x + W - 2 * b, y + 2 * b, b, H - 4 * b, "#d6d6d6"); R(x + 2 * b, y + H - 2 * b, W - 4 * b, b, "#d6d6d6");   // 右下的淺灰陰影
+  R(x + 2 * b, y + 2 * b, b, b, "#8fa3c8");                                                    // 左上角小星星
+  c.fillStyle = "#111"; c.font = `${Math.round(4.4 * u)}px DotGothic16, monospace`; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("TAKEN", X, y + H * .4);
+  const bw = W - 6 * b - 2 * u, bx = x + (W - bw) / 2, by = y + H - 3 * b - u * 1.1;
+  R(bx, by, bw, u * 1.1, "#e6e0d2"); R(bx, by, bw * Math.max(0, Math.min(1, frac)), u * 1.1, "#FFB347");
 }
 function drawPlanLabels(t) {
   const ov = $("#mapOv"); if (!ov) return;
@@ -3318,7 +3347,7 @@ function drawPlanLabels(t) {
     for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
       const p = seats[gi * 12 + side * 6 + i], S = planState(p), sx = tx + i * 16 + 8, sy = side ? ty + 22 : ty - 12;
       if (S.st === "away") tag(sx, side ? sy + 1 : sy - 2, `${S.mins}′`, "#3a2f2a", "#F6F0E2");
-      if (S.st === "held") { const [X, Y] = P(sx, side ? ty + 21 : ty - 9); takenBubble(c, X, Y, s * .8, S.hLeft / (HOLD_MINUTES * 60000), !!side); c.font = `${fs}px DotGothic16, monospace`; }
+      if (S.st === "held") { const [X, Y] = P(sx, side ? ty + 17 : ty - 5); takenBubble(c, X, Y, s * .88, S.hLeft / (HOLD_MINUTES * 60000)); c.font = `${fs}px DotGothic16, monospace`; }
       if (S.real) tag(sx, side ? sy + 1 : sy - 2.5, S.real, "#3a2f2a", "#FFD9A0");
     }
   });
@@ -3328,6 +3357,7 @@ function drawPlanLabels(t) {
 }
 function drawMap(t) {
   const cv = $("#mapCv"); if (!cv) return;
+  planTick();
   const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
   const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, MAPV.W, MAPV.H);
@@ -3343,7 +3373,7 @@ function drawMap(t) {
       g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
       for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
         const p = seats[gi * 12 + side * 6 + i], S = planState(p), X = (i * 16 + 12) * k, Y = side ? 29.5 * k : 2.2 * k;
-        if (S.st === "held") { takenBubble(g, X, side ? 28 * k : 4.5 * k, k * .62, S.hLeft / (HOLD_MINUTES * 60000), !!side); g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; continue; }
+        if (S.st === "held") { takenBubble(g, X, side ? 27 * k : 5 * k, k * .88, S.hLeft / (HOLD_MINUTES * 60000)); g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; continue; }
         const lab = S.real || (S.st === "away" ? `${S.mins}′` : ""); if (!lab) continue;
         const w = g.measureText(lab).width + fs * .7; g.fillStyle = S.real ? "#FFD9A0" : "#F6F0E2"; g.fillRect(X - w / 2, Y - fs * .7, w, fs * 1.4);
         g.fillStyle = "#3a2f2a"; g.fillText(lab, X, Y + 1);
@@ -3767,7 +3797,7 @@ function renderMine() {
     const { st, dev } = stateOf(mine.seat);
     if ((st === "used" || st === "away") && Number.isInteger(dev.room)) {
       mine = { ...mine, stage: "in", room: dev.room }; saveMine(mine);
-      api.collect(mine.seat, dev.room);                       // 揭曉的同時收進收藏（不用另外按）
+      api.collect(mine.seat, dev.room, `c_${mine.seat}_${mine.at}`);   // 揭曉的同時收進收藏（同一次入住只收一次）
       showReveal(mine);
     } else if (now() - mine.at > 10 * 60000) { saveMine(null); mine = null; }
   }
@@ -3799,17 +3829,25 @@ function renderMine() {
     box.classList.remove("hidden");
   } else if (mine && mine.stage === "in") {
     const { dev } = stateOf(mine.seat), room = mine.room;
-    const key = "i" + mine.seat + room + statusText(mine.seat);
+    const key = "i" + mine.seat + room;
     if (mineKey !== key) {
       mineKey = key;
       box.innerHTML = `<div class="chip" id="chip"><canvas id="chipCv"></canvas><div><div class="h">${mine.seat} 號位 · ${esc(ROOM_NAMES[room])}</div>
-        <div class="muted">${esc(statusText(mine.seat))}</div></div></div>`;
+        <div class="muted" id="mineSt"></div></div></div><button class="lnk" id="leaveBtn">離開座位</button>`;
       drawRoom($("#chipCv"), room, "used", 0);
       $("#chip").onclick = () => showReveal(mine, true);
+      bindLeave($("#leaveBtn"), mine.seat, () => { mineKey = ""; render(); });
     }
-    void dev;
+    void dev; const ms = $("#mineSt"); if (ms) ms.textContent = statusText(mine.seat);     // 狀態字就地更新，不重畫整張卡（離開按鈕才不會被重置）
     box.classList.remove("hidden");
   } else { box.classList.add("hidden"); mineKey = ""; }
+}
+// 「離開座位」：按一下變成「確定離開？」，3 秒內再按一次才真的離開（避免誤觸）
+function bindLeave(btn, seat, done) {
+  if (!btn) return; let armed = 0;
+  btn.onclick = async (e) => { e.stopPropagation();
+    if (!armed || now() - armed > 3000) { armed = now(); btn.textContent = "確定離開？再按一次"; setTimeout(() => { if (armed && now() - armed >= 3000) btn.textContent = "離開座位"; }, 3100); return; }
+    btn.disabled = true; await api.leave(seat); saveMine(null); done && done(); };
 }
 function showReveal(mine, again = false) {
   const m = $("#modal"), n = collectedSet().size + (again ? 0 : (collectedSet().has(mine.room) ? 0 : 1));
@@ -3906,7 +3944,9 @@ function renderSeat() {
   const { st, hold, offline } = stateOf(SEAT_PARAM), room = roomOf(SEAT_PARAM);
   $("#seatState").innerHTML = `<div>${room != null ? esc(ROOM_NAMES[room]) + "・" : ""}${esc(statusText(SEAT_PARAM))}</div>
     ${hold ? `<div class="muted">保留中，還有 ${fmt(hold.until - now())}</div>` : ""}${offline ? `<div class="warn">裝置目前離線</div>` : ""}`;
-  const key = hold ? (hold.by === uid ? "myhold" : "otherhold") : "normal";
+  if (seatPanel === "done") return;                     // 報到成功的畫面停住，按「好」才換
+  const mineHere = (loadMine() || {}).seat === SEAT_PARAM;
+  const key = hold ? (hold.by === uid ? "myhold" : "otherhold") : "normal" + (mineHere ? "-mine" : "");
   if (key === seatPanel) return;
   seatPanel = key;
   const p = $("#panel2");
@@ -3915,13 +3955,17 @@ function renderSeat() {
       <input class="codein" id="codeIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"><div id="ciOut" class="muted"></div></div>`;
     $("#codeIn").addEventListener("input", async e => { if (e.target.value.trim().length < 4) return;
       const r = await api.checkIn(SEAT_PARAM, e.target.value);
-      if (r === "ok") { saveMine({ seat: SEAT_PARAM, stage: "pending", at: now() }); seatPanel = "done"; p.innerHTML = `<div class="dlg pxbox">${CHECKIN_MSG.ok}</div>`; }
+      if (r === "ok") { saveMine({ seat: SEAT_PARAM, stage: "pending", at: now() }); seatPanel = "done";
+        p.innerHTML = `<div class="dlg pxbox"><div class="t">CHECK IN</div><p>${CHECKIN_MSG.ok}</p><p class="muted">回到主頁就會揭曉你住進了哪一間。</p>
+          <a class="btn" href="${BASE_URL}${DEMO ? "?demo" : ""}" style="display:block;text-align:center;text-decoration:none">去看我的房間 →</a>
+          <button class="lnk" id="doneOk" style="margin-top:10px">好</button></div>`;
+        $("#doneOk").onclick = () => { seatPanel = ""; renderSeat(); }; }
       else $("#ciOut").innerHTML = `<span class="warn">${CHECKIN_MSG[r]}</span>`; });
   } else if (key === "otherhold") {
     p.innerHTML = `<div class="dlg pxbox"><p>這個位子已被保留，只有保留的人可以報到。</p></div>`;
   } else {
-    p.innerHTML = `<div class="dlg pxbox"><div class="t">COLLECT</div><p>要離開了嗎？收集今天陪你讀書的房間。</p>
-        <button class="btn" id="collectBtn">收集房間</button><div id="roomOut"></div></div>
+    p.innerHTML = `${mineHere ? `<div class="dlg pxbox"><div class="t">LEAVE</div><p>要離開了嗎？桌上的旋鈕長按 2 秒，或在這裡按。</p>
+        <button class="btn ghost" id="leaveBtn">離開座位</button></div>` : ""}
       <div class="dlg pxbox"><div class="t">REPAIR</div><p>裝置有問題？</p>
         <div class="chips" id="kinds">${["燈不亮","坐下沒反應","畫面異常","其他"].map(k => `<span data-k="${k}">${k}</span>`).join("")}</div>
         <textarea id="note" rows="2" placeholder="想補充的（選填）"></textarea>
@@ -3930,14 +3974,8 @@ function renderSeat() {
     $("#kinds").onclick = e => { const c = e.target.closest("span"); if (!c) return;
       document.querySelectorAll("#kinds span").forEach(x => x.classList.remove("on")); c.classList.add("on"); kind = c.dataset.k; $("#repBtn").disabled = false; };
     $("#repBtn").onclick = async () => { $("#repBtn").disabled = true; await api.report(SEAT_PARAM, kind, $("#note").value); $("#repOut").innerHTML = `<p class="muted">已送出，謝謝你。</p>`; };
-    $("#collectBtn").onclick = async () => {
-      const r = roomOf(SEAT_PARAM);
-      if (r == null) { $("#roomOut").innerHTML = `<p class="muted">這個座位現在沒有人，房間還是「?」。</p>`; return; }
-      $("#collectBtn").disabled = true; await api.collect(SEAT_PARAM, r);
-      $("#roomOut").innerHTML = `<div style="text-align:center;margin-top:14px"><canvas id="newRoom" style="width:114px;height:138px"></canvas>
-        <div class="px" style="font-size:20px">${esc(ROOM_NAMES[r])}</div><div class="muted">收藏 ${collectedSet().size} / 11</div></div>`;
-      drawRoom($("#newRoom"), r, "used", 0);
-    };
+    bindLeave($("#leaveBtn"), SEAT_PARAM, () => { seatPanel = ""; renderSeat(); });
+
   }
 }
 
