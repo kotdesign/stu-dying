@@ -404,7 +404,10 @@ function stateOf(id) {
   const s = seats[id] || {}, dev = s.device || {}, hold = s.hold;
   const offline = !DEMO && isReal(id) && (!dev.updated || now() - dev.updated > OFFLINE_AFTER_MS);
   const holdActive = hold && hold.until > now();
-  const realLeft = dev.away && dev.awayUntil ? dev.awayUntil - now() : null;
+  // 暫離還剩多久：優先用 Processing 傳的「還剩幾毫秒」＋伺服器收到的時間（電腦時鐘不準也不會錯），沒有才用 awayUntil
+  const realLeft = !dev.away ? null
+    : (dev.awayLeft != null && dev.updated) ? dev.updated + dev.awayLeft - now()
+    : dev.awayUntil ? dev.awayUntil - now() : null;
   const awayLeft = realLeft === null ? null : realLeft * (dev.awayScale || 1);
   let st = "empty";
   if (dev.occupied) st = dev.away ? (realLeft !== null && realLeft <= 0 ? "empty" : "away") : "used";
@@ -560,7 +563,10 @@ async function makeFirebaseApi() {
     // 手機上按「離開」：模擬座位直接變回空位；實體座位寫一筆離開請求（Processing 讀到就走 L 的流程）
     async leave(id) {
       if (!isReal(id)) await D.update(R(`seats/${id}/device`), { occupied: false, away: false, fphase: "off", updated: D.serverTimestamp() });
-      else await D.set(R(`seats/${id}/leave`), { by: uid, at: D.serverTimestamp() });
+      else {   // 實體座位：先讓網頁上馬上變空，再請 Processing 走「長按離開」的流程（FirebaseSync.pde 的 fbTakeLeave）
+        await D.set(R(`seats/${id}/leave`), { by: uid, at: D.serverTimestamp() });
+        await D.update(R(`seats/${id}/device`), { occupied: false, away: false, fphase: "off" });
+      }
     },
     async collect(id, room, key) {      // key＝這次入住（座位＋報到時間）：同一次入住只會收一筆，重收也只是覆蓋
       const v = { seat: id, room, at: D.serverTimestamp() };
@@ -2817,7 +2823,7 @@ function worldView() {
     <div class="mtw"><div class="paper"><div class="ptext" id="ptext4"></div></div><canvas id="twCv3"></canvas></div>
     <div class="maphud pxbox ui"><div class="t">全景 · ${esc(PLACE_NAME)} · ☾ <span id="clk">${hhmm()}</span></div><div class="big2" id="mapLine"></div>
       <div class="row"><span>空座位</span><button id="findBtn">找空位 <span class="nE">-</span> ▸</button></div>
-      <div class="hint">亮＝有人　暗＝空位　TAKEN＝保留中　12′＝暫離剩 12 分　黃牌＝故障</div>
+      <div class="hint">亮＝有人　暗＝空位　TAKEN＝保留中　12′＝暫離還要 12 分回來　黃牌＝故障</div>
 </div></section>
 
   <section id="night"><div class="nscene">
@@ -3314,7 +3320,7 @@ function drawCaution(ctx, cx, bottom) {      // cx＝中心，bottom＝腳的位
   CAUTION.front.forEach((row, r) => [...row].forEach((c, k) => { if (c !== ".") { ctx.fillStyle = CAUTION.col[c]; ctx.fillRect(x0 + k, y0 + r, 1, 1); } }));
 }
 // 文字一律畫在高解析度的那一層（像素字型），旋轉的時候字不會跟著轉
-function takenBubble(c, X, Y, u, frac) {        // 像素對話框：放在座位上（小鬼坐的地方），TAKEN＋保留剩多久（15 分鐘一條）
+function takenBubble(c, X, Y, u, frac, label = "TAKEN", barCol = "#FFB347") {        // 像素對話框：放在座位上（小鬼坐的地方），TAKEN＋保留剩多久（15 分鐘一條）
   const W = 17 * u, H = 10 * u, x = Math.round(X - W / 2), y = Math.round(Y - H / 2), b = Math.max(1, Math.round(u * .6));
   const R = (a, bb, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(a), Math.round(bb), Math.round(w), Math.round(h)); };
   R(x + b, y, W - 2 * b, H, "#111"); R(x, y + b, W, H - 2 * b, "#111");                         // 黑框（切角）
@@ -3322,9 +3328,9 @@ function takenBubble(c, X, Y, u, frac) {        // 像素對話框：放在座�
   R(x + W - 2 * b, y + 2 * b, b, H - 4 * b, "#d6d6d6"); R(x + 2 * b, y + H - 2 * b, W - 4 * b, b, "#d6d6d6");   // 右下的淺灰陰影
   R(x + 2 * b, y + 2 * b, b, b, "#8fa3c8");                                                    // 左上角小星星
   c.fillStyle = "#111"; c.font = `${Math.round(4.4 * u)}px DotGothic16, monospace`; c.textAlign = "center"; c.textBaseline = "middle";
-  c.fillText("TAKEN", X, y + H * .4);
+  c.fillText(label, X, y + H * .4);
   const bw = W - 6 * b - 2 * u, bx = x + (W - bw) / 2, by = y + H - 3 * b - u * 1.1;
-  R(bx, by, bw, u * 1.1, "#e6e0d2"); R(bx, by, bw * Math.max(0, Math.min(1, frac)), u * 1.1, "#FFB347");
+  R(bx, by, bw, u * 1.1, "#e6e0d2"); R(bx, by, bw * Math.max(0, Math.min(1, frac)), u * 1.1, barCol);
 }
 function drawPlanLabels(t) {
   const ov = $("#mapOv"); if (!ov) return;
@@ -3346,9 +3352,9 @@ function drawPlanLabels(t) {
       c.fillStyle = free ? "#FFD9A0" : "#6f6790"; c.fillText(free ? `空 ${free}` : "滿", X, Y + fs * .6); c.textAlign = "center"; }
     for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
       const p = seats[gi * 12 + side * 6 + i], S = planState(p), sx = tx + i * 16 + 8, sy = side ? ty + 22 : ty - 12;
-      if (S.st === "away") tag(sx, side ? sy + 1 : sy - 2, `${S.mins}′`, "#3a2f2a", "#F6F0E2");
+      if (S.st === "away") { const [X, Y] = P(sx, side ? ty + 17 : ty - 5); takenBubble(c, X, Y, s * .88, S.mins / AWAY_MAX_MINUTES, `${S.mins}′`, "#8fa3c8"); c.font = `${fs}px DotGothic16, monospace`; c.textAlign = "center"; }
       if (S.st === "held") { const [X, Y] = P(sx, side ? ty + 17 : ty - 5); takenBubble(c, X, Y, s * .88, S.hLeft / (HOLD_MINUTES * 60000)); c.font = `${fs}px DotGothic16, monospace`; }
-      if (S.real) tag(sx, side ? sy + 1 : sy - 2.5, S.real, "#3a2f2a", "#FFD9A0");
+      if (S.real) tag(sx, side ? ty + 12.5 : ty - .5, S.real, "#3a2f2a", "#FFD9A0");   // 座位 A、B 的牌子貼在自己的桌邊，不會跑到別排
     }
   });
   c.fillStyle = "#c9c0dc";
@@ -3372,9 +3378,10 @@ function drawMap(t) {
       const k = sc * d, seats = planSeats(), fs = Math.round(11 * d);
       g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
       for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
-        const p = seats[gi * 12 + side * 6 + i], S = planState(p), X = (i * 16 + 12) * k, Y = side ? 29.5 * k : 2.2 * k;
+        const p = seats[gi * 12 + side * 6 + i], S = planState(p), X = (i * 16 + 12) * k, Y = side ? 22.5 * k : 9.5 * k;
         if (S.st === "held") { takenBubble(g, X, side ? 27 * k : 5 * k, k * .88, S.hLeft / (HOLD_MINUTES * 60000)); g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; continue; }
-        const lab = S.real || (S.st === "away" ? `${S.mins}′` : ""); if (!lab) continue;
+        if (S.st === "away") { takenBubble(g, X, side ? 27 * k : 5 * k, k * .88, S.mins / AWAY_MAX_MINUTES, `${S.mins}′`, "#8fa3c8"); g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; if (!S.real) continue; }
+        const lab = S.real; if (!lab) continue;
         const w = g.measureText(lab).width + fs * .7; g.fillStyle = S.real ? "#FFD9A0" : "#F6F0E2"; g.fillRect(X - w / 2, Y - fs * .7, w, fs * 1.4);
         g.fillStyle = "#3a2f2a"; g.fillText(lab, X, Y + 1);
       }
