@@ -3629,8 +3629,9 @@ function mapEnter() {
   const top = sec.getBoundingClientRect().top, raw = Math.max(0, Math.min(1, 1 - top / innerHeight));
   ENTER.sm += (raw - ENTER.sm) * .14; if (Math.abs(raw - ENTER.sm) < .0005) ENTER.sm = raw;
   const e = 1 - Math.pow(1 - ENTER.sm, 3);
-  wrap.style.transform = `translateY(${(-Math.max(0, top) + innerHeight * .1 * (1 - e)).toFixed(1)}px)`;
+  wrap.style.transform = `translateY(${(innerHeight * .1 * (1 - e)).toFixed(1)}px)`;   // 跟著頁面一起捲上來，只多一點點往上浮
   wrap.style.opacity = Math.min(1, ENTER.sm * 1.8).toFixed(3);
+  wrap.style.visibility = top >= innerHeight - 1 ? "hidden" : "";                       // 還沒捲到座位圖時，完全不能被滑鼠碰到
 }
 
 // ---------- 座位懸停卡 ----------
