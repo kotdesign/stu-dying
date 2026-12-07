@@ -3159,7 +3159,7 @@ function planSeats() {
 function planState(p) {
   if (p.live === undefined) { p.live = null; for (const [id, [gi, side, i]] of Object.entries(PLAN.live)) if (p.gi === gi && p.side === side && p.i === i && SEATS.find(x => x.id === id)) p.live = id; }
   if (p.live) { const o = stateOf(p.live);
-    return { st: o.offline ? "broken" : o.st, mins: o.awayLeft ? Math.max(1, Math.ceil(o.awayLeft / 60000)) : 0, hLeft: o.hold ? o.hold.until - now() : 0,
+    return { st: o.st, offline: o.offline, mins: o.awayLeft ? Math.max(1, Math.ceil(o.awayLeft / 60000)) : 0, hLeft: o.hold ? o.hold.until - now() : 0,
       live: p.live, real: isReal(p.live) ? p.live : null }; }
   return { st: p.st, mins: p.mins, hLeft: Math.max(0, p.hEnd - Date.now()) };
 }
@@ -3213,9 +3213,10 @@ function drawPlan(ctx, t) {
   ctx.fillStyle = "#6b5a4a"; for (let a = 0; a <= 90; a += 6) { const rr = d1 - d0; ctx.fillRect(Math.round(d1 - Math.cos(a * Math.PI / 180) * rr), Math.round(y1 - Math.sin(a * Math.PI / 180) * rr), 1, 1); }
   F("#8a7158", d1 - 1, y1 - (d1 - d0), 1, d1 - d0);
   // 飲水機、廁所
-  const [wx, wy, ww, wh] = PLAN.water; F("#24303a", pfx(wx), pfy(wy), Math.round(ww * PK), Math.round(wh * PK)); F("#7fc4e0", pfx(wx) + 14, pfy(wy) + 6, 2, 3); F("#cfe9f4", pfx(wx) + 14, pfy(wy) + 6, 1, 1);
+  const [wx, wy, ww, wh] = PLAN.water; F("#24303a", pfx(wx), pfy(wy), Math.round(ww * PK), Math.round(wh * PK)); pxIcon(ctx, ICON.drop, pfx(wx) + Math.round(ww * PK / 2), pfy(wy) + Math.round(wh * PK / 2), 2);
   const [cx, cy, cw, ch] = PLAN.wc; F("#3a3338", pfx(cx), pfy(cy), Math.round(cw * PK), Math.round(ch * PK));
   ctx.strokeStyle = "#544a52"; ctx.lineWidth = 1; ctx.strokeRect(pfx(cx) + .5, pfy(cy) + .5, Math.round(cw * PK) - 1, Math.round(ch * PK) - 1);
+  pxIcon(ctx, ICON.wc, pfx(cx) + Math.round(cw * PK / 2), pfy(cy) + Math.round(ch * PK / 2), 2);
   // 11 組長桌
   const seats = planSeats();
   PLAN.groups.forEach(([gx, gy], gi) => {
@@ -3255,6 +3256,15 @@ function drawPlan(ctx, t) {
       if (a === "used" || b === "used") F("#f4efe2", tx + i * 16, ty + 5, 16, 2); }
     for (let i = 0; i <= 6; i++) F("#26262b", tx + i * 16 - (i === 6 ? 1 : 0), ty + 4, 1, 4);
   });
+}
+// 平面圖上的小圖示：飲水機＝水滴，廁所＝男女
+const ICON = {
+  drop: { px: ["...B...", "...B...", "..BBB..", ".BBWBB.", ".BWBBB.", "BBWBBBB", "BBBBBBB", ".BBBBD.", "..DDD.."], col: { B: "#6fb7e0", W: "#d8f0fb", D: "#3f86b4" } },
+  wc: { px: ["..GG....|....PP..", "..GG....|....PP..", "........|........", ".GGGG...|...PPPP.", "GGGGGG..|..PPPPPP", "G.GG.G..|..P.PP.P", "G.GG.G..|...PPPP.", "..GG....|..PPPPPP", "..GG....|..PPPPPP", "..G.G...|....P.P.", "..G.G...|....P.P."],
+        col: { G: "#9fb6d6", P: "#e7a3b6", "|": "#6a5f6b" } } };
+function pxIcon(ctx, ic, cx, cy, sc) {
+  const w = ic.px[0].length, h = ic.px.length, x0 = Math.round(cx - w * sc / 2), y0 = Math.round(cy - h * sc / 2);
+  ic.px.forEach((row, r) => [...row].forEach((c, k) => { const col = ic.col[c]; if (col) { ctx.fillStyle = col; ctx.fillRect(x0 + k * sc, y0 + r * sc, sc, sc); } }));
 }
 // 黃色摺疊警示牌（地上那種 A 字牌）：上面有提把洞、三角形驚嘆號、右邊一片深色的側板、兩隻腳
 const CAUTION = {
@@ -3307,7 +3317,7 @@ function drawPlanLabels(t) {
   });
   c.fillStyle = "#c9c0dc";
   const lab = (x, y, txt) => { const [X, Y] = P(x, y); c.fillText(txt, X, Y); };
-  lab(pfx(140), pfy(427), "飲水機"); lab(pfx(289), pfy(570), "廁所"); lab(pfx(1048), pfy(820), "入口 ↑");
+  lab(pfx(1048), pfy(820), "入口 ↑");
 }
 function drawMap(t) {
   const cv = $("#mapCv"); if (!cv) return;
@@ -3371,7 +3381,7 @@ function planCard(k, x, y, below) {
     if (S.live && canBook(S.live)) { st = "先幫自己留著，到了再坐下報到。"; btn = `<button class="btn" data-book="${S.live}">保留這個座位 →</button>`; }
     else if (S.live) st = "你已經保留了一個座位，一次只能留一個。";
     else { st = "這次展示可以預約的是 G05 這一組。"; btn = `<button class="btn ghost" data-g5="1">看 G05 的空位 ▸</button>`; } }
-  card.innerHTML = `<div class="id">${planName(p)}${S.real ? ` · 座位 ${S.real}` : ""}</div><div class="nm">${nm}</div><div class="st">${st}</div>${btn}`;
+  card.innerHTML = `<div class="id">${planName(p)}${S.real ? ` · 座位 ${S.real}` : ""}${S.offline ? " · 裝置未連線" : ""}</div><div class="nm">${nm}</div><div class="st">${st}</div>${btn}`;
   card.classList.remove("hidden");
   const w = card.offsetWidth, h = card.offsetHeight;
   card.style.left = Math.min(innerWidth - w - 12, Math.max(12, below ? (innerWidth - w) / 2 : x + 18)) + "px";
