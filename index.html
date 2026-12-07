@@ -2807,7 +2807,7 @@ function worldView() {
     <div class="mtw"><div class="paper"><div class="ptext" id="ptext4"></div></div><canvas id="twCv3"></canvas></div>
     <div class="maphud pxbox ui"><div class="t">全景 · ${esc(PLACE_NAME)} · ☾ <span id="clk">${hhmm()}</span></div><div class="big2" id="mapLine"></div>
       <div class="row"><span>空座位</span><button id="findBtn">找空位 <span class="nE">-</span> ▸</button></div>
-      <div class="hint">亮＝有人　暗＝空位　框＝保留中　12′＝暫離剩 12 分</div>
+      <div class="hint">亮＝有人　暗＝空位　TAKEN＝保留中　12′＝暫離剩 12 分　黃牌＝故障</div>
 </div></section>
 
   <section id="night"><div class="nscene">
@@ -3150,15 +3150,18 @@ function planSeats() {
   let s = 20261207; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   PSEATS = [];
   PLAN.groups.forEach((g, gi) => [0, 1].forEach(side => { for (let i = 0; i < 6; i++) {
-    const v = r(); let st = v < .62 ? "used" : v < .71 ? "away" : v < .75 ? "held" : "empty";
-    PSEATS.push({ gi, side, i, st, mins: 3 + Math.floor(r() * 40), id: `G${String(gi + 1).padStart(2, "0")}-${side ? "南" : "北"}${i + 1}` });
+    const v = r(); let st = v < .62 ? "used" : v < .71 ? "away" : v < .75 ? "held" : v < .775 ? "broken" : "empty";
+    PSEATS.push({ gi, side, i, st, mins: 3 + Math.floor(r() * 40), hEnd: Date.now() + (2 + Math.floor(r() * 13)) * 60000, id: `G${String(gi + 1).padStart(2, "0")}-${side ? "南" : "北"}${i + 1}` });
   } }));
+  PSEATS[1 * 12 + 6 + 4].st = "broken"; PSEATS[8 * 12 + 1].st = "broken";   // 展示用：兩個故障的座位
   return PSEATS;
 }
 function planState(p) {
   if (p.live === undefined) { p.live = null; for (const [id, [gi, side, i]] of Object.entries(PLAN.live)) if (p.gi === gi && p.side === side && p.i === i && SEATS.find(x => x.id === id)) p.live = id; }
-  if (p.live) { const o = stateOf(p.live); return { st: o.st, mins: o.awayLeft ? Math.max(1, Math.ceil(o.awayLeft / 60000)) : 0, live: p.live, real: isReal(p.live) ? p.live : null }; }
-  return { st: p.st, mins: p.mins };
+  if (p.live) { const o = stateOf(p.live);
+    return { st: o.offline ? "broken" : o.st, mins: o.awayLeft ? Math.max(1, Math.ceil(o.awayLeft / 60000)) : 0, hLeft: o.hold ? o.hold.until - now() : 0,
+      live: p.live, real: isReal(p.live) ? p.live : null }; }
+  return { st: p.st, mins: p.mins, hLeft: Math.max(0, p.hEnd - Date.now()) };
 }
 function mapLayout() {
   const portrait = innerHeight > innerWidth * 1.1;
@@ -3221,15 +3224,15 @@ function drawPlan(ctx, t) {
     for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
       const p = seats[gi * 12 + side * 6 + i], st = planState(p).st; if (st !== "used") continue;
       const sx = tx + i * 16, sy = side ? ty + 6 : ty - 10;
-      F("rgba(255,214,150,.06)", sx + 1, sy + 1, 14, 14);
+      F("rgba(255,206,130,.05)", sx - 2, sy - 2, 20, 20); F("rgba(255,206,130,.16)", sx, sy, 16, 16);
     }
     F("#1c1a1e", tx - 1, ty + 1, TW + 2, TH + 1);                                         // 桌腳影子
-    F("#8c877c", tx, ty, TW, TH); F("#a39e92", tx, ty, TW, 1); F("#77726a", tx, ty + TH - 1, TW, 1);
+    F("#4a4742", tx, ty, TW, TH); F("#57534d", tx, ty, TW, 1); F("#3a3834", tx, ty + TH - 1, TW, 1);   // 沒開燈的桌面：暗
     for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
       const p = seats[gi * 12 + side * 6 + i], S = planState(p), sx = tx + i * 16;
       const dy = side ? ty + 7 : ty;                                                    // 那一半的桌面
-      if (S.st === "used") { F("#d9b77a", sx + 1, dy + (side ? 0 : 1), 14, 4); F("#f3d9a4", sx + 5, dy + (side ? 1 : 2), 6, 1); }
-      else if (S.st === "away") F("#a08b66", sx + 1, dy + (side ? 0 : 1), 14, 4);
+      if (S.st === "used") { F("#f2cf8c", sx, dy + (side ? 0 : 0), 16, 5); F("#fff0c8", sx + 3, dy + (side ? 1 : 1), 10, 2); }   // 開燈：亮
+      else if (S.st === "away") F("#8a7656", sx + 1, dy + (side ? 0 : 1), 14, 4);
       // 書／筆電：有人或暫離才有
       if (S.st === "used" || S.st === "away") F(["#c0503f", "#5a82bc", "#70723a", "#c08a3c"][(gi + i + side) % 4], sx + 4 + ((gi * 5 + i * 3) % 5), dy + (side ? 1 : 2), 4, 2);
       // 椅子（深灰木椅，椅背朝外）
@@ -3244,16 +3247,39 @@ function drawPlan(ctx, t) {
       }
       const fl = S.st === "empty" && window.__flash > 0 && Math.sin(t * 10) > 0;
       if (fl || PLAN.pick === gi * 12 + side * 6 + i) { ctx.strokeStyle = fl ? "#FFD9A0" : "#f4eedc"; ctx.strokeRect(sx + .5, (side ? ty + 6 : ty - 9) + .5, 15, 15); }
-      if (S.st === "held" && Math.sin(t * 4) > -.3) {                                    // 保留中：琥珀框
-        ctx.strokeStyle = "#FFB347"; ctx.strokeRect(sx + .5, (side ? ty + 6 : ty - 9) + .5, 15, 15);
-      }
+      if (S.st === "broken") drawCaution(ctx, cx + 4, side ? cy + 9 : cy + 7);           // 故障：放一塊黃色警示牌
     }
     // 中間的隔板（白板＋深灰框，像照片那樣）
-    F("#26262b", tx - 1, ty + 4, TW + 2, 4); F("#e8e4da", tx, ty + 5, TW, 2);
+    F("#26262b", tx - 1, ty + 4, TW + 2, 4); F("#8b877e", tx, ty + 5, TW, 2);
+    for (let i = 0; i < 6; i++) { const a = planState(seats[gi * 12 + i]).st, b = planState(seats[gi * 12 + 6 + i]).st;   // 有人那一格的隔板被燈照亮
+      if (a === "used" || b === "used") F("#f4efe2", tx + i * 16, ty + 5, 16, 2); }
     for (let i = 0; i <= 6; i++) F("#26262b", tx + i * 16 - (i === 6 ? 1 : 0), ty + 4, 1, 4);
   });
 }
+// 黃色摺疊警示牌（地上那種 A 字牌）：上面有提把洞、三角形驚嘆號、右邊一片深色的側板、兩隻腳
+const CAUTION = {
+  front: ["...KKKKK...", "..KYYYYYK..", "..KYHHHYK..", "..KYYYYYK..", ".KYYYYYYYK.", ".KYYYRYYYK.", ".KYYRYRYYK.", "KYYYRRRYYYK",
+          "KYYRYRYRYYK", "KYYRYYYRYYK", "KYRYYRYYRYK", "KYRRRRRRRYK", "KLYYYYYYYYK", "KYYYKKKYYYK", "KYYK...KYYK", "KKK.....KKK"],
+  side:  ["..", "..", "..", "..", "..", "..", "..", "OK", "OK", "OK", "OK", "OK", "OK", "OK", "K.", "K."],
+  col: { K: "#1b1410", Y: "#FFC21F", L: "#FFE07A", O: "#D98A12", R: "#D9531E", H: "#2b3a52" } };
+function drawCaution(ctx, cx, bottom) {      // cx＝中心，bottom＝腳的位置
+  const x0 = cx - 6, y0 = bottom - 16;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(x0 + 1, bottom, 12, 1);
+  CAUTION.side.forEach((row, r) => [...row].forEach((c, k) => { if (c !== ".") { ctx.fillStyle = CAUTION.col[c]; ctx.fillRect(x0 + 11 + k, y0 + r, 1, 1); } }));
+  CAUTION.front.forEach((row, r) => [...row].forEach((c, k) => { if (c !== ".") { ctx.fillStyle = CAUTION.col[c]; ctx.fillRect(x0 + k, y0 + r, 1, 1); } }));
+}
 // 文字一律畫在高解析度的那一層（像素字型），旋轉的時候字不會跟著轉
+function takenBubble(c, X, Y, u, frac, down) {        // 像素對話框：TAKEN＋保留時間條（15 分鐘）
+  const W = 26 * u, H = 12 * u, x = Math.round(X - W / 2), y = Math.round(down ? Y : Y - H - 3 * u), R = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  R(x + u, y, W - 2 * u, H, "#111"); R(x, y + u, W, H - 2 * u, "#111");                       // 黑框（切角）
+  R(x + u, y + u, W - 2 * u, H - 2 * u, "#fff"); R(x + W - 2 * u, y + 2 * u, u, H - 4 * u, "#d6d6d6"); R(x + 2 * u, y + H - 2 * u, W - 4 * u, u, "#d6d6d6");
+  const tx = X - u; if (down) { R(tx, y - 2 * u, 2 * u, 2 * u, "#111"); R(tx + u * .0, y - u, u, u, "#fff"); }
+  else { R(tx, y + H, 2 * u, u, "#111"); R(tx + u, y + H + u, u, u, "#111"); R(tx, y + H - u, u, u, "#fff"); }
+  R(x + 2 * u, y + 2 * u, u, u, "#8fa3c8");                                                    // 左上角小星星
+  c.fillStyle = "#111"; c.font = `${Math.round(4.6 * u)}px DotGothic16, monospace`; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("TAKEN", X, y + 4.6 * u);
+  R(x + 3 * u, y + 8 * u, W - 6 * u, u * 1.4, "#e6e0d2"); R(x + 3 * u, y + 8 * u, (W - 6 * u) * Math.max(0, Math.min(1, frac)), u * 1.4, "#FFB347");
+}
 function drawPlanLabels(t) {
   const ov = $("#mapOv"); if (!ov) return;
   const c = ov.getContext("2d"), s = MAPV.scale * MAPV.dpr; c.clearRect(0, 0, ov.width, ov.height);
@@ -3275,6 +3301,7 @@ function drawPlanLabels(t) {
     for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
       const p = seats[gi * 12 + side * 6 + i], S = planState(p), sx = tx + i * 16 + 8, sy = side ? ty + 22 : ty - 12;
       if (S.st === "away") tag(sx, side ? sy + 1 : sy - 2, `${S.mins}′`, "#3a2f2a", "#F6F0E2");
+      if (S.st === "held") { const [X, Y] = P(sx, side ? ty + 21 : ty - 9); takenBubble(c, X, Y, s * .8, S.hLeft / (HOLD_MINUTES * 60000), !!side); c.font = `${fs}px DotGothic16, monospace`; }
       if (S.real) tag(sx, side ? sy + 1 : sy - 2.5, S.real, "#3a2f2a", "#FFD9A0");
     }
   });
@@ -3299,6 +3326,7 @@ function drawMap(t) {
       g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
       for (let side = 0; side < 2; side++) for (let i = 0; i < 6; i++) {
         const p = seats[gi * 12 + side * 6 + i], S = planState(p), X = (i * 16 + 12) * k, Y = side ? 29.5 * k : 2.2 * k;
+        if (S.st === "held") { takenBubble(g, X, side ? 28 * k : 4.5 * k, k * .62, S.hLeft / (HOLD_MINUTES * 60000), !!side); g.font = `${fs}px DotGothic16, monospace`; g.textAlign = "center"; continue; }
         const lab = S.real || (S.st === "away" ? `${S.mins}′` : ""); if (!lab) continue;
         const w = g.measureText(lab).width + fs * .7; g.fillStyle = S.real ? "#FFD9A0" : "#F6F0E2"; g.fillRect(X - w / 2, Y - fs * .7, w, fs * 1.4);
         g.fillStyle = "#3a2f2a"; g.fillText(lab, X, Y + 1);
@@ -3334,7 +3362,8 @@ function planCard(k, x, y, below) {
   const p = planSeats()[k], S = planState(p), card = $("#card");
   let nm = "", st = "", btn = "";
   if (S.st === "used") { nm = "有人在讀書"; st = S.live ? statusText(S.live) : "亮著燈，先別打擾他。"; }
-  if (S.st === "held") { nm = "保留中"; st = myHold && myHold.seat === S.live ? "你保留的座位・到了輸入桌上的報到碼" : "有人先幫自己留著了。"; }
+  if (S.st === "held") { nm = "保留中"; st = myHold && myHold.seat === S.live ? "你保留的座位・到了輸入桌上的報到碼" : `有人先幫自己留著了，還有 ${Math.max(1, Math.ceil(S.hLeft / 60000))} 分鐘。`; }
+  if (S.st === "broken") { nm = "故障中"; st = "這個位子暫停使用，已經回報了。先換別的座位吧。"; btn = `<button class="btn ghost" data-near="${k}">找最近的空位 ▸</button>`; }
   if (S.st === "away") { const b = new Date(Date.now() + S.mins * 60000);
     nm = "暫離中"; st = `<b style="color:var(--lamp);font-weight:400">還有 ${S.mins} 分鐘回來（${String(b.getHours()).padStart(2, "0")}:${String(b.getMinutes()).padStart(2, "0")}）</b><br>這個位置有人，先找別的座位吧。`;
     btn = `<button class="btn ghost" data-near="${k}">找最近的空位 ▸</button>`; }
