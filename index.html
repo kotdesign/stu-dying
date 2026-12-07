@@ -75,7 +75,7 @@
   #fgCv{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;z-index:4;pointer-events:none}
   .scrollhint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-family:var(--px);font-size:12px;color:#c9b9a0;z-index:5;animation:blink 1.6s steps(2) infinite}
   .paperFull{position:absolute;inset:0;background:var(--paper);z-index:6;opacity:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
-  .paperFull .ptext{font-family:var(--px);color:var(--paperInk);font-size:clamp(20px,4vw,40px);line-height:1.7;text-align:left}
+  .paperFull .ptext{font-family:var(--px);color:var(--paperInk);font-size:clamp(24px,4.4vw,46px);line-height:1.7;text-align:left;will-change:transform,opacity}
   @media (max-width:760px){
     .left{left:7vw;right:7vw;width:auto;top:auto;bottom:6vh;transform:none}
     .logo{font-size:34px}
@@ -164,8 +164,10 @@
   .knote{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.6}
 
   /* ============ 03 全景：星空下的小鎮 ============ */
-  #map{height:100vh;position:relative;overflow:hidden;background:#071c28}
-  .skycv{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+  #map{height:100vh;position:relative;overflow:hidden}
+  /* 整個網站共用的一片星空（固定在最後面）：紙張打開、全景、巡房、晚安的窗外都是同一片 */
+  #skyFix{position:fixed;left:0;top:0;width:100vw;height:118vh;z-index:0;display:block;image-rendering:pixelated;pointer-events:none;will-change:transform}
+  body.world #stage{display:none}
   .mapwrap{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center}
   #mapCv{display:block;image-rendering:pixelated}
   .mdesk{position:absolute;left:0;right:0;bottom:0;height:18vh;background:#5a3a2e;
@@ -236,9 +238,8 @@
 
   /* ============ 07 晚安：桌上的地球儀 ============ */
   #night{height:100vh;position:relative;overflow:hidden}
-  .nscene{position:absolute;inset:0;background:#241c22;overflow:hidden;pointer-events:auto}
-  .nwin{position:absolute;left:9vw;top:10vh;width:min(26vw,380px);aspect-ratio:380/300;box-shadow:0 0 0 10px #6B4A36,0 16px 0 0 #4A3428;overflow:hidden}
-  .nwin canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .nscene{position:absolute;inset:0;overflow:hidden;pointer-events:auto}
+  .nwin{position:absolute;left:9vw;top:10vh;width:min(26vw,380px);aspect-ratio:380/300;box-shadow:0 0 0 10px #6B4A36,0 16px 0 10px #4A3428,0 0 0 400vmax #241c22}
   .nwin i{position:absolute;background:#6B4A36}
   .nwin .mv{left:calc(50% - 4px);top:0;bottom:0;width:8px} .nwin .mh{top:calc(50% - 4px);left:0;right:0;height:8px}
   .nlamp{position:absolute;right:9%;top:0;width:min(11vw,150px);image-rendering:pixelated}
@@ -2778,6 +2779,7 @@ function worldView() {
       <li data-go="rooms">我的房間收藏</li><li data-go="how">使用說明書</li><li data-go="night">晚安</li><li data-go="sound" id="mSnd">♪ 聲音 開</li></ul>
       <div class="mini" id="mini"></div></div></nav>
 
+  <canvas id="skyFix"></canvas>
   <main>
   <section id="intro"><div class="scene">
     <div class="desk"></div><div class="cone" id="cone"></div><canvas id="lampCv"></canvas>
@@ -2791,10 +2793,10 @@ function worldView() {
     <div class="machine" id="machine"><div class="paper" id="paper"><div class="ptext" id="ptext"></div></div><canvas id="twCv"></canvas></div>
     <canvas id="fgCv"></canvas>
     <div class="scrollhint">SCROLL ↓</div>
-    <div class="paperFull" id="paperFull"><div class="ptext" id="ptext2"></div></div>
+    <div class="paperFull" id="paperFull"><div class="ptext" id="ptext2">Hello World!<br>歡迎回家！</div></div>
   </div></section>
 
-  <section id="map"><canvas id="skyCv" class="skycv"></canvas>
+  <section id="map">
     <div class="mapwrap" id="mapWrap"><canvas id="mapCv" class="ui"></canvas></div>
     <div class="mdesk"></div>
     <div class="mtw"><div class="paper"><div class="ptext" id="ptext4"></div></div><canvas id="twCv3"></canvas></div>
@@ -2809,7 +2811,7 @@ function worldView() {
     <div class="tbar ui" id="tbar"></div></section>
 
   <section id="night"><div class="nscene">
-    <div class="nwin"><canvas id="winCv"></canvas><i class="mv"></i><i class="mh"></i></div>
+    <div class="nwin" id="nwin"><i class="mv"></i><i class="mh"></i></div>
     <div class="ncone"></div><canvas id="lampCv2" class="nlamp"></canvas>
     <div class="ndesk"></div><div class="nglow"></div>
     <canvas id="globeCv" class="nglobe" width="180" height="206"></canvas>
@@ -2879,7 +2881,7 @@ function setupWorld() {
     drawTypewriter(tw, t); drawTypewriter(tw2, t); drawTypewriter(tw3, t); drawFg(fg, t);
     const dxt = $("#dexTw"); if (dxt) drawTypewriter(dxt, t);
     roomBudget = 1;
-    drawStage(t); drawMap(t); drawTour(t); drawGlobe(t);
+    drawMap(t); drawTour(t); drawGlobe(t);
     if (bookOpen && t - bookAt > 1 / 15) { drawBook(t); bookAt = t; }
     if (revealCv && t - (revealCv.at || 0) > 1 / 12) { drawRoom(revealCv.cv, revealCv.room, "used", t); revealCv.at = t; }
     requestAnimationFrame(loop);
@@ -2904,26 +2906,39 @@ function setupWorld() {
   const machineShift = () => { const r = $("#paper").getBoundingClientRect(), m = $("#machine").getBoundingClientRect();
     return { x: innerWidth / 2 - (r.left + r.width / 2), y: innerHeight / 2 - (r.top + r.height / 2), ox: ((r.left + r.width / 2 - m.left) / m.width * 100) + "%", oy: ((r.top + r.height / 2 - m.top) / m.height * 100) + "%" }; };
   let ms0 = null;
-  const intro = gsap.timeline({ defaults: { ease: "power3.inOut" }, scrollTrigger: { trigger: "#intro", start: "top top", end: "+=200%", pin: true, scrub: 1, invalidateOnRefresh: true,
-    onRefreshInit: () => { ms0 = null; },
-    onUpdate: (self) => { if (self.progress > .42 && !$("#ptext2").dataset.typed) { $("#ptext2").dataset.typed = 1; typeInto($("#ptext2"), "Hello World!\n歡迎回家！\n現在，燈要亮了。", 40); } } } });
+  // 紙張打開成一扇「房間形狀」的窗：六角形的洞從紙的中間長大，後面就是星空
+  const gate = { r: 0 };
+  const hexHole = () => {
+    const pf = $("#paperFull"), W = innerWidth, H = innerHeight;
+    if (gate.r <= .001) { pf.style.clipPath = "inset(0px 0px 0px 0px)"; return; }
+    const R = gate.r * Math.hypot(W, H) * .62, cx = W / 2, cy = H / 2, q = (v) => Math.round(v / 4) * 4;
+    const pts = [-90, -30, 30, 90, 150, 210].map(a => [q(cx + Math.cos(a * Math.PI / 180) * R), q(cy + Math.sin(a * Math.PI / 180) * R * .92)]);
+    pf.style.clipPath = `path(evenodd, "M-10 -10H${W + 10}V${H + 10}H-10Z M${pts.map(p => p.join(" ")).join(" L")}Z")`;
+  };
+  const intro = gsap.timeline({ defaults: { ease: "power2.inOut" }, scrollTrigger: { trigger: "#intro", start: "top top", end: "+=240%", pin: true, scrub: .6, invalidateOnRefresh: true,
+    onRefreshInit: () => { ms0 = null; } } });
   intro
-    .to("#left", { x: () => -innerWidth * .35, opacity: 0, duration: .3, ease: "power2.in" }, 0)
-    .to(".scrollhint", { opacity: 0, duration: .05 }, 0)
-    .to("#fgCv", { y: 200, opacity: 0, duration: .3 }, 0)
+    .to("#left", { x: () => -innerWidth * .35, opacity: 0, duration: .22, ease: "power2.in" }, 0)
+    .to(".scrollhint", { opacity: 0, duration: .04 }, 0)
+    .to("#fgCv", { y: 200, opacity: 0, duration: .22 }, 0)
     .to("#machine", { scale: 2.5, x: () => (ms0 = ms0 || machineShift()).x, y: () => (ms0 = ms0 || machineShift()).y,
-      transformOrigin: () => { ms0 = ms0 || machineShift(); return `${ms0.ox} ${ms0.oy}`; }, duration: .35 }, 0)
-    .set("#paperFull", { opacity: 1, clipPath: paperBox }, .35)
-    .to("#paperFull", { clipPath: "inset(0px 0px 0px 0px)", duration: .25 }, .35)
-    .to("#paperFull", { backgroundColor: "#14111c", duration: .2 }, .62)
-    .to(S, { sky: 1, duration: .25 }, .62)
-    .to(".scene > :not(#paperFull)", { opacity: 0, duration: .1 }, .62)
-    .to("#intro .scene", { backgroundColor: "rgba(36,28,34,0)", duration: .1 }, .62)
-    .to("#paperFull", { opacity: 0, duration: .15 }, .8);
+      transformOrigin: () => { ms0 = ms0 || machineShift(); return `${ms0.ox} ${ms0.oy}`; }, duration: .3 }, 0)
+    // 打字機的紙 → 整面紙（同一張紙繼續放大，字慢慢浮出來，不用等打字）
+    .set("#paperFull", { opacity: 1, clipPath: paperBox }, .28)
+    .fromTo("#ptext2", { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .14, ease: "power2.out" }, .3)
+    .to("#paperFull", { clipPath: "inset(0px 0px 0px 0px)", duration: .2 }, .28)
+    .set(".scene > :not(#paperFull)", { opacity: 0 }, .5)
+    .set("#intro .scene", { backgroundColor: "rgba(36,28,34,0)" }, .5)
+    // 紙打開成窗，看到星空
+    .to("#ptext2", { scale: 1.5, opacity: 0, duration: .2, ease: "power2.in" }, .64)
+    .to(gate, { r: 1.02, duration: .3, ease: "power2.in", onUpdate: hexHole }, .66)
+    .set("#paperFull", { opacity: 0 }, .97);
+  // 星空跟著捲動慢慢往上（遠景視差）
+  gsap.to("#skyFix", { y: () => -innerHeight * .18, ease: "none", scrollTrigger: { trigger: "main", start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true } });
 
   // 03 全景：從夜空裡浮上來
   fitMap();
-  gsap.fromTo("#mapWrap", { opacity: 0, scale: .6 }, { opacity: 1, scale: 1, ease: "power3.out", scrollTrigger: { trigger: "#map", start: "top bottom", end: "top top", scrub: 1 } });
+  gsap.fromTo("#mapWrap", { opacity: 0, y: () => innerHeight * .25 }, { opacity: 1, y: 0, ease: "power2.out", scrollTrigger: { trigger: "#map", start: "top bottom", end: "top top", scrub: .6, invalidateOnRefresh: true } });
   ScrollTrigger.create({ trigger: "#map", start: "top top", end: "+=100%", pin: true });
   // 04 橫向巡房：直向捲動轉成橫向，一間一間停
   const nT = SEATS.length;
@@ -2935,12 +2950,24 @@ function setupWorld() {
   addEventListener("keydown", e => { const r = trk.getBoundingClientRect(); if (r.top > innerHeight * .4 || r.bottom < innerHeight * .6 || bookOpen) return;
     if (e.key === "ArrowRight") { tourGo(tourCur + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { tourGo(tourCur - 1); e.preventDefault(); } });
   setTourCur(0);
-  // 07 晚安：桌上的地球儀
+  // 07 晚安：從窗外的星空往後退，退回書桌前（窗是透明的，看到的就是同一片星空）
   drawLamp($("#lampCv2"), true);
-  drawSky($("#winCv"), 127, 100, .92, -.15, 5);
-  gsap.fromTo(".nglobe", { y: 60, opacity: 0 }, { y: 0, opacity: 1, ease: "power2.out", scrollTrigger: { trigger: "#night", start: "top 85%", end: "top 25%", scrub: 1 } });
-  ScrollTrigger.create({ trigger: "#night", start: "top 55%",
-    onEnter: () => { nightCards(); if (!$("#ptext3").dataset.typed) { $("#ptext3").dataset.typed = 1; setTimeout(() => typeInto($("#ptext3"), "晚安，\n明天見。", 70), 300); } } });
+  const paneZoom = () => {
+    const w = $("#nwin"), sc = $(".nscene"), rw = w.offsetWidth, rh = w.offsetHeight;
+    const px = w.offsetLeft + rw * .25, py = w.offsetTop + rh * .25;                      // 左上那一格玻璃的中心
+    const k = Math.max(innerWidth / (rw / 2 - 4), innerHeight / (rh / 2 - 4)) * 1.08;
+    return { k, x: innerWidth / 2 - px, y: innerHeight / 2 - py, o: `${px}px ${py}px` };
+  };
+  let pz = null;
+  const night = gsap.timeline({ scrollTrigger: { trigger: "#night", start: "top top", end: "+=150%", pin: true, scrub: .6, invalidateOnRefresh: true,
+      onRefreshInit: () => { pz = null; },
+      onEnter: () => nightCards(),
+      onUpdate: (self) => { if (self.progress > .8 && !$("#ptext3").dataset.typed) { $("#ptext3").dataset.typed = 1; typeInto($("#ptext3"), "晚安，\n明天見。", 70); } } } });
+  night.fromTo(".nscene",
+      { scale: () => (pz = pz || paneZoom()).k, x: () => (pz = pz || paneZoom()).x, y: () => (pz = pz || paneZoom()).y, transformOrigin: () => (pz = pz || paneZoom()).o },
+      { scale: 1, x: 0, y: 0, duration: 1, ease: "power2.inOut" })
+    .fromTo(".nglobe", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: .3, ease: "power2.out" }, .6)
+    .fromTo(".ncards", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: .25 }, .7);
   $("#toTop").onclick = () => { $("#ptext3").dataset.typed = ""; $("#ptext2").dataset.typed = ""; scrollTo({ top: 0, behavior: "smooth" }); };
 
   // ---------- 遊戲選單（鍵盤 ↑↓ 也可以） ----------
@@ -3071,7 +3098,7 @@ function fitMap() {
   mapLayout();
   cv.width = MAPV.W; cv.height = MAPV.H;
   cv.style.width = Math.round(MAPV.W * MAPV.scale) + "px"; cv.style.height = Math.round(MAPV.H * MAPV.scale) + "px";
-  const sk = $("#skyCv"); if (sk) drawSky(sk, Math.ceil(innerWidth / 3), Math.ceil(innerHeight / 3), .82, -.08, 3);
+  const sk = $("#skyFix"); if (sk) drawSky(sk, Math.ceil(innerWidth / 3), Math.ceil(innerHeight * 1.18 / 3), .82, -.08, 3);
 }
 // 像素夜空＋星軌（一圈一圈繞著畫面外的北極星）
 function drawSky(cv, w, h, fx, fy, seed) {
@@ -3169,11 +3196,6 @@ function drawMap(t) {
     const sp = .09 + i * .025, u = t * sp + i * 1.7, lap = Math.floor(u), f = u - lap, seg = W[(lap * 2 + i * 3) % W.length];
     const ff = lap % 2 ? 1 - f : f, x = seg.a[0] + (seg.b[0] - seg.a[0]) * ff, y = seg.a[1] + (seg.b[1] - seg.a[1]) * ff;
     drawGhost(ctx, Math.round(x) - 7, Math.round(y) - 14 - (seg.up ? 0 : Math.floor(t * 6 + i) % 2), 2, ((t + i) % 4) < .15);
-  }
-  ctx.font = "10px DotGothic16, monospace"; ctx.fillStyle = "#8fb3bd"; ctx.textBaseline = "top";
-  if (!MAPV.portrait) for (const [a, b, , dir] of MAPV.outs.slice(0, 2)) {
-    const tx = dir > 0 ? MAPV.W - 62 : 6, ty = Math.max(4, Math.min(MAPV.H - 14, b[1] + (dir > 0 ? 24 : 10)));
-    ctx.fillText(dir > 0 ? "更多座位 →" : "← 更多座位", tx, ty);
   }
   const mine = loadMine();
   SEATS.forEach((s, k) => { const st = stateOf(s.id).st, isMine = (mine && mine.seat === s.id) || (myHold && myHold.seat === s.id);
