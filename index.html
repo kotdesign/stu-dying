@@ -115,6 +115,7 @@
   #bkCv{width:220px;height:214px;display:block;margin:0 auto 6px}
   #book h2{font-family:var(--px);font-weight:400;font-size:24px;margin:6px 0 2px}
   #book .q{color:var(--violet);font-size:15px;margin:0 0 12px}
+  #book ul.one{list-style:none;padding:0;text-align:center}
   #book ul{text-align:left;font-size:13.5px;color:#d9d0bf;line-height:1.75;margin:0 auto 18px;padding-left:20px;max-width:340px}
   .cz{font-family:var(--px);font-size:12px;color:var(--muted);height:26px;line-height:26px;opacity:0;transition:opacity .15s}
   #book.holding .cz{opacity:1}
@@ -176,8 +177,9 @@
 
   /* ============ 04 橫向巡房 ============ */
   #tour{height:100vh;overflow:hidden}
-  .track{display:flex;height:100%;width:max-content}
-  .panel{width:100vw;height:100%;display:flex;align-items:center;justify-content:center;gap:5vw;padding:0 6vw}
+  .track{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .track::-webkit-scrollbar{display:none}
+  .panel{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;height:100%;display:flex;align-items:center;justify-content:center;gap:5vw;padding:0 6vw}
   .tcv{width:min(54vw,74vh);height:auto;aspect-ratio:160/156;filter:brightness(.4) saturate(.7);transition:filter .5s steps(4)}
   .panel.cur .tcv{filter:none}
   .tinfo{width:min(300px,34vw);padding:16px 18px}
@@ -186,7 +188,11 @@
   .tinfo .st{font-size:14px;color:#e8dfcc}
   .tinfo .btn{margin-top:12px}
   .tbar{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);display:flex;gap:5px;align-items:center;font-family:var(--px);font-size:13px;color:var(--muted)}
-  .tbar i{width:12px;height:12px;background:#2a2440;box-shadow:inset 0 0 0 2px var(--line)}
+  .tbar i{width:12px;height:12px;background:#2a2440;box-shadow:inset 0 0 0 2px var(--line);cursor:pointer}
+  .tnav{position:absolute;top:50%;transform:translateY(-50%);font-family:var(--px);font-size:22px;color:var(--lamp);padding:14px 12px;z-index:2}
+  .tnav.l{left:1.5vw} .tnav.r{right:1.5vw}
+  .thint{position:absolute;left:50%;top:5vh;transform:translateX(-50%);font-family:var(--px);font-size:12px;color:var(--muted);letter-spacing:.1em}
+  @media (max-width:760px){ .tnav{top:30vh;font-size:18px} }
   .tbar i.on{background:var(--lamp);box-shadow:none}
   .tbar span{margin-left:8px}
   @media (max-width:760px){ .panel{flex-direction:column;gap:3vh;padding:8vh 6vw 10vh} .tcv{width:min(88vw,52vh)} .tinfo{width:min(88vw,360px)} .tinfo .nm{font-size:22px} }
@@ -2725,7 +2731,10 @@ function worldView() {
       <div class="hint">滑過房間看看大家在做什麼，點暗著的座位可以保留。</div>
       <div class="zoom"><button id="zIn">⊕ 放大巡房</button><button id="zOut">⊖ 縮小成星球</button></div></div></section>
 
-  <section id="tour"><div class="track" id="track">${tourHTML()}</div><div class="tbar ui" id="tbar"></div></section>
+  <section id="tour"><div class="track ui" id="track">${tourHTML()}</div>
+    <div class="thint">← 左右滑動，一間一間看 →</div>
+    <button class="tnav l pxbox ui" id="tPrev" aria-label="上一間">◀</button><button class="tnav r pxbox ui" id="tNext" aria-label="下一間">▶</button>
+    <div class="tbar ui" id="tbar"></div></section>
 
   <section id="planet"><div class="hud pxbox ui" id="hud">
     <div class="t">${esc(PLACE_NAME)} · ☾ <span id="clk">${hhmm()}</span></div>
@@ -2848,9 +2857,13 @@ function setupWorld() {
   ScrollTrigger.create({ trigger: "#map", start: "top top", end: "+=100%", pin: true });
   // 04 橫向巡房：直向捲動轉成橫向，一間一間停
   const nT = SEATS.length;
-  gsap.to("#track", { x: () => -(nT - 1) * innerWidth, ease: "none", scrollTrigger: { trigger: "#tour", start: "top top", end: () => "+=" + (nT - 1) * innerHeight * .6,
-    pin: true, scrub: 1, invalidateOnRefresh: true, snap: { snapTo: 1 / (nT - 1), duration: .4, ease: "power2.inOut" },
-    onUpdate: (self) => setTourCur(Math.round(self.progress * (nT - 1))) } });
+  // 04 橫向巡房：在畫面上直接左右滑（手機用手指、電腦用 ◀ ▶ 或鍵盤 ← →）
+  const trk = $("#track");
+  trk.addEventListener("scroll", () => setTourCur(Math.round(trk.scrollLeft / trk.clientWidth)), { passive: true });
+  $("#tPrev").onclick = () => tourGo(tourCur - 1); $("#tNext").onclick = () => tourGo(tourCur + 1);
+  $("#tbar").addEventListener("click", e => { const i = e.target.closest("i"); if (i) tourGo(+i.dataset.i); });
+  addEventListener("keydown", e => { const r = trk.getBoundingClientRect(); if (r.top > innerHeight * .4 || r.bottom < innerHeight * .6 || bookOpen) return;
+    if (e.key === "ArrowRight") { tourGo(tourCur + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { tourGo(tourCur - 1); e.preventDefault(); } });
   setTourCur(0);
   // 05 星球：從小變大、從暗變亮
   gsap.fromTo(S, { pl: 0, scale: .45 }, { pl: 1, scale: 1, ease: "power3.out", immediateRender: false, scrollTrigger: { trigger: "#planet", start: "top bottom", end: "top top", scrub: 1 } });
@@ -2924,7 +2937,7 @@ const pinST = (sel) => ScrollTrigger.getAll().find(s => s.trigger === $(sel) && 
 function goTo(what, idx = 0) {
   const planetTop = () => { const st = pinST("#planet"); return st ? st.start + 2 : innerHeight * 3; };
   if (what === "map") { const st = pinST("#map"); scrollTo({ top: st ? st.start + 2 : innerHeight * 3, behavior: "smooth" }); }
-  if (what === "tour") { const st = pinST("#tour"); if (st) scrollTo({ top: st.start + 2 + (st.end - st.start) * idx / (SEATS.length - 1), behavior: "smooth" }); }
+  if (what === "tour") { const el = $("#tour"); scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: "smooth" }); setTimeout(() => tourGo(idx), 500); }
   if (what === "about") scrollTo({ top: 0, behavior: "smooth" });
   if (what === "planet") scrollTo({ top: planetTop(), behavior: "smooth" });
   if (what === "find") { scrollTo({ top: planetTop(), behavior: "smooth" }); setTimeout(() => { S.flash = 3; }, 700); }
@@ -3041,12 +3054,14 @@ function tourHTML() {
   return SEATS.map((s, k) => `<div class="panel" data-k="${k}"><canvas class="tcv"></canvas>
     <div class="tinfo pxbox ui"><div class="t">SEAT ${s.id}</div><div class="nm"></div><div class="st"></div><div class="bt"></div></div></div>`).join("");
 }
+function tourGo(k) { const trk = $("#track"); k = Math.max(0, Math.min(SEATS.length - 1, k)); trk.scrollTo({ left: k * trk.clientWidth, behavior: "smooth" }); }
 function setTourCur(k) {
+  k = Math.max(0, Math.min(SEATS.length - 1, k));
   if (k === tourCur) return; tourCur = k;
   document.querySelectorAll("#track .panel").forEach(p => p.classList.toggle("cur", +p.dataset.k === k));
   const p = document.querySelector(`#track .panel[data-k="${k}"]`);
   if (p) gsap.fromTo($(".nm", p), { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: .5, ease: "steps(8)" });
-  $("#tbar").innerHTML = SEATS.map((s, i) => `<i class="${i === k ? "on" : ""}"></i>`).join("") + `<span>${SEATS[k].id} / ${SEATS.length}</span>`;
+  $("#tbar").innerHTML = SEATS.map((s, i) => `<i data-i="${i}" class="${i === k ? "on" : ""}"></i>`).join("") + `<span>${SEATS[k].id} / ${SEATS.length}</span>`;
   click(.02);
 }
 function renderTour() {
@@ -3110,7 +3125,7 @@ function showBook(id) {
     <div id="bkSlot"></div>
     <h2 id="bkTitle">保留 ${id} 號位 ${HOLD_MINUTES} 分鐘</h2>
     <p class="q" id="bkQ">今晚它會是哪一間房？坐下才知道。</p>
-    <ul id="bkList"><li>保留 ${HOLD_MINUTES} 分鐘，時間到沒報到會自動讓給別人</li><li>不用註冊、不用下載 App</li><li>不能指定房間：報到後，桌上的螢幕會畫出你的房間</li></ul>
+    <ul id="bkList" class="one"><li>保留 ${HOLD_MINUTES} 分鐘</li></ul>
     <div class="cz">↑ 滑到這裡取消</div>
     <button class="hb" id="hb" aria-label="按住保留"><span class="fill"></span><canvas></canvas><span class="lbl" id="hbLbl">按住保留</span></button>
     <div class="tiny" id="tiny">&nbsp;</div>
