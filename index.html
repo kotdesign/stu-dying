@@ -554,7 +554,7 @@ ${(V.qMenu) ? html`
 
 <section style="height: 100vh; position: relative; display: flex; flex-direction: column; overflow: hidden">
 <div style="position: relative; flex: 0 0 48%; background: #151515; color: #E9E8E3; overflow: hidden">
-<pre aria-label="NYCU" style="position: absolute; inset: 0; margin: 0; padding: 6px 0 0 4px; font: min(12px, calc(48vh / 34))/1.55 'JetBrains Mono', monospace; color: #8b8a85; white-space: pre; overflow: hidden">${V.ascii}</pre><span style="position: absolute; left: 0; top: 0; width: 240px; height: 60px; background: #151515"></span><span style="position: absolute; left: 50%; top: 0; width: 300px; margin-left: -150px; height: 60px; background: #151515"></span><span style="position: absolute; right: 0; top: 0; width: 270px; height: 60px; background: #151515"></span>
+<pre aria-label="NYCU" style="position: absolute; inset: 0; margin: 0; padding: 6px 0 0 4px; font: min(12px, calc(48vh / 34))/1.55 'JetBrains Mono', monospace; color: #8b8a85; white-space: pre; overflow: hidden">${V.ascii}</pre>
 <div style="position: absolute; left: 0; right: 0; bottom: -1px; display: flex; align-items: flex-end">
 ${(V.melt || []).map((m) => html`<span style=${m}></span>`)}
 </div>
@@ -1140,9 +1140,22 @@ function makeApp({ html, Component }) {
           const k = (c + off) % 600, ch = row[k], m = mk[c], t = th[c] * .85 + .15 * Math.abs(Math.sin((c + af * .4) * .13 + r));
           if (m === 2 && t < p) a += den[k]; else if (m === 1 && t < p) a += ch === " " || ch === "·" || ch === "." ? (th[(c + 7) % SC] < .35 ? "+" : "·") : (t < p * .5 ? "·" : ch); else a += ch;
         }
+        if (r < 3) a = this.holes(a);   // ★ 12/14c 上面三行：header 的字和按鍵那裡留空，字繞過去
         out.push(a);
       }
       return out.join("\n");
+    }
+    // ★ 12/14c 算出 header 三塊（左上 STU—DYING、中間頁數、右上按鍵）在字海裡是第幾格到第幾格，那裡換成空白
+    holes(a) {
+      const pre = document.querySelector('.D pre[aria-label="NYCU"]');
+      if (!this.cv) this.cv = document.createElement("canvas").getContext("2d");
+      const fs = pre ? parseFloat(getComputedStyle(pre).fontSize) : 12;
+      this.cv.font = fs + "px 'JetBrains Mono', monospace";
+      const cw = this.cv.measureText("0000000000").width / 10 || fs * .6, W = innerWidth, col = (x) => Math.max(0, Math.round((x - 4) / cw));
+      const R = [[0, col(180)], [col(W / 2 - 108), col(W / 2 + 108)], [col(W - 262), a.length]];
+      let b = a;
+      for (const [x0, x1] of R) b = b.slice(0, x0) + " ".repeat(Math.max(0, Math.min(b.length, x1) - x0)) + b.slice(x1);
+      return b.slice(0, a.length);
     }
     zList() { return [...new Set(collectedList().map((c) => c.i))]; }
     zStep(d) { const l = this.zList(), k = l.indexOf(this.state.zoom); this.setState({ zoom: l[(k + d + l.length) % l.length] }); }
