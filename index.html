@@ -1600,7 +1600,7 @@ function makeApp({ html, Component }) {
         p1: [{ t: { z: "空位，點選預約", e: "Free · tap to reserve" }, at: "free", hl: "free" }, { t: { z: "暫離", e: "Away" }, at: "away", hl: "away" }, { t: { z: "保留", e: "Held" }, at: "hold", hl: "hold" }],
         p1s: [{ t: { z: "按住 1.2 秒，保留 15 分", e: "Hold 1.2 s to keep it 15 min" }, at: "ring" }],
         p2h: [{ t: { z: "輸入桌上的 4 位數", e: "Enter the 4 digits on the desk" }, at: "code" }, { t: { z: "按兩次，取消保留", e: "Tap twice to cancel" }, at: "cancel" }],
-        p2i: [{ t: { z: "讀多久，桌上同步", e: "Study time · synced to the desk" }, at: "dur" }, { t: { z: "暫離", e: "Away" }, at: "ctrl", k: 0 }, { t: { z: "按兩次離開", e: "Tap twice to leave" }, at: "ctrl", k: 1 }, { t: { z: "報修", e: "Report a problem" }, at: "ctrl", k: 2 }],
+        p2i: [{ t: { z: "讀多久，桌上同步", e: "Study time · synced to the desk" }, at: "dur" }, { t: { z: "按兩次離開", e: "Tap twice to leave" }, at: "ctrl", k: 1 }],
         p3: [{ t: { z: "點選放大", e: "Tap to enlarge" }, at: "rooms" }] };
       this.loadTips(tipKey);
       const sp = Number(p.startPage) || 0; this.state.page = sp; this.state.landed = sp;
