@@ -283,6 +283,7 @@ const HTM_URL = "https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
+const DEV = params.has("dev");          // ★ 12/14 ?dev：開發測試用，不受「一小時兩次」限制
 const MODE = params.has("screen") ? "screen" : params.has("admin") ? "admin" : "world";
 const SCREEN_ID = params.get("screen") || "";
 let seats = {}, myHold = null, repairs = {}, myRooms = {}, offset = 0, uid = null, ready = false;
@@ -355,6 +356,8 @@ const ls = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); re
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const loadMine = () => ls.get("srMine2", null), saveMine = (m) => ls.set("srMine2", m);
 const holdLog = () => ls.get("srHoldLog", []).filter(t => t > Date.now() - 3600000);
+// ★ 12/14 這支手機還要等多久才能再保留（0 = 可以）
+const holdWait = () => { if (DEV) return 0; const l = holdLog().sort((a, b) => a - b); return l.length >= HOLDS_PER_HOUR ? Math.max(0, l[l.length - HOLDS_PER_HOUR] + 3600000 - Date.now()) : 0; };
 const dayKey = () => new Date().toDateString();
 const todayMin = () => { const t = ls.get("srToday", {}); return t.d === dayKey() ? t.m : 0; };
 const addToday = (m) => ls.set("srToday", { d: dayKey(), m: todayMin() + m });
@@ -413,7 +416,7 @@ function makeApi(db) {
       const m = mine();
       if (m.hold || m.sess) return "one";
       const log = holdLog();
-      if (log.length >= HOLDS_PER_HOUR) return "limit";
+      if (!DEV && log.length >= HOLDS_PER_HOUR) return "limit";
       if (stateOf(id).st !== "empty") return "taken";
       const until = now() + HOLD_MINUTES * 60000, code = rand4();
       const res = await db.txn(`seats/${id}/hold`, cur => {
@@ -523,7 +526,7 @@ const TPL_D = (V, html) => html`<div class="f D" style="position: relative; heig
 <header style="position: absolute; top: 0; left: 0; right: 0; z-index: 30; height: 60px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #fff; mix-blend-mode: difference">
 <a href="#" onClick=${V.goTop} style="display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-size: 13px; letter-spacing: .08em">
 <svg viewBox="0 0 12 10" width="24" height="20" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#000" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>STU—DYING</a>
-<div style="display: flex; align-items: center; gap: 8px; font-size: 12px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; position: absolute; left: 50%; transform: translateX(-50%)">
 <span>${V.pageNo}</span>
 ${(V.ticks || []).map((t) => html`<button class=${t.cls} onClick=${t.go} aria-label=${t.label}></button>`)}
 <span>05</span>
@@ -551,7 +554,7 @@ ${(V.qMenu) ? html`
 
 <section style="height: 100vh; position: relative; display: flex; flex-direction: column; overflow: hidden">
 <div style="position: relative; flex: 0 0 48%; background: #151515; color: #E9E8E3; overflow: hidden">
-<pre aria-label="NYCU" style="position: absolute; inset: 64px 0 0 0; margin: 0; padding: 0 0 0 4px; font: 12px/1.55 'JetBrains Mono', monospace; color: #8b8a85; white-space: pre; overflow: hidden">${V.ascii}</pre>
+<pre aria-label="NYCU" style="position: absolute; inset: 0; margin: 0; padding: 6px 0 0 4px; font: min(12px, calc(48vh / 34))/1.55 'JetBrains Mono', monospace; color: #8b8a85; white-space: pre; overflow: hidden">${V.ascii}</pre><span style="position: absolute; left: 0; top: 0; width: 240px; height: 60px; background: #151515"></span><span style="position: absolute; left: 50%; top: 0; width: 300px; margin-left: -150px; height: 60px; background: #151515"></span><span style="position: absolute; right: 0; top: 0; width: 270px; height: 60px; background: #151515"></span>
 <div style="position: absolute; left: 0; right: 0; bottom: -1px; display: flex; align-items: flex-end">
 ${(V.melt || []).map((m) => html`<span style=${m}></span>`)}
 </div>
@@ -1107,7 +1110,7 @@ function makeApp({ html, Component }) {
       super(p);
       this.state = { page: 0, phase: "idle", dir: "d", landed: 0, sel: null, holdP: 0, entered: "", err: false, zoom: null, cxArm: false, seen: {}, tipIdx: {}, tipsOff: false,
         newI: -1, leaveArm: false, fixSent: "", typeN: 0, tick: 0, af: 0, reveal: 0, peek: false, toast: "", durP: null, brbP: null };
-      this.initCommon(p, "sdTips");
+      this.initCommon(p, "sdTips2");   // ★ 12/14b 換新的記錄：舊版按過 SKIP 的人也會重新看到教學
       const r = this.rng(11);
       for (let k = 0; k < 132; k++) r();                       // 跟設計稿用同一串亂數（座位那段跳過）
       const words = ["STUDY", "SEAT", "G05", "N3", "HOLD", "AWAY", "25'", "IN", "FREE", "ROOM", "BRB", "24H", "6F", "FOCUS", "LEAVE"];
@@ -1153,7 +1156,7 @@ function makeApp({ html, Component }) {
       const S = this.state, all = SEATS, { hold: H, sess: SS } = mine();
       const cnt = (st) => all.filter((x) => x.st === st).length;
       const mineSid = SS ? SS.sid : H ? H.sid : "";
-      const sel = bySid(S.sel) || { sid: "", st: "free", dev: "" }, busy = !!(H || SS), canHold = !!S.sel && sel.st === "free" && !busy, gid = sel.sid.slice(0, 3);
+      const lim = holdWait(), sel = bySid(S.sel) || { sid: "", st: "free", dev: "" }, busy = !!(H || SS), canHold = !!S.sel && sel.st === "free" && !busy && !lim, gid = sel.sid.slice(0, 3);
       const tEnd = H && H.sid === sel.sid ? H.until : sel.end || 0, tMs = Math.max(0, tEnd - now());
       const selTimer = !!S.sel && (sel.st === "away" || sel.st === "hold"), isHoldT = sel.st === "hold", tMax = (isHoldT ? 15 : 60) * 60000;
       const tKey = S.page === 0 ? "p0" : S.page === 1 ? (canHold && S.seen.p1 ? "p1s" : "p1") : S.page === 2 ? (S.reveal ? "" : H ? "p2h" : SS ? "p2i" : "") : S.page === 3 ? "p3" : "";
@@ -1198,7 +1201,7 @@ function makeApp({ html, Component }) {
         cxCls: S.cxArm ? "cx arm" : "cx", cxArm: !!S.cxArm, cxIdle: !S.cxArm,
         cancelHold: () => { if (!mine().hold) return; if (!this.state.cxArm) { this.setState({ cxArm: true }); clearTimeout(this.cxT); this.cxT = setTimeout(() => this.setState({ cxArm: false }), 3000); return; } this.setState({ cxArm: false, entered: "" }); api.cancel(); },
         ...btns, tipPos: tip && tip.s ? tip.s : "", tipArr: tip && tip.a ? "position:absolute;width:0;height:0;border:8px solid transparent;" + tip.a : "display:none",
-        lockWhy: busy && sel.st === "free" ? "ONE AT A TIME" : NAMES[sel.st] || "",
+        lockWhy: busy && sel.st === "free" ? "ONE AT A TIME" : lim && sel.st === "free" ? "2 HOLDS / HOUR · " + tm(lim) : NAMES[sel.st] || "",
         ringStyle: "background:conic-gradient(#FF5A1F " + S.holdP * 3.6 + "deg,#d6d5cf 0)",
         holdGhost: S.holdP > 0 ? "transform:scale(" + (1 + S.holdP / 400) + ");transition:transform .1s" : "",
         hDown: () => { if (!canHold) return; const x = sel; clearInterval(this.hi); this.hi = setInterval(() => { const p = this.state.holdP + 5; if (p >= 100) { clearInterval(this.hi); this.doHold(x); } else this.setState({ holdP: p }); }, 40); },
@@ -1237,7 +1240,7 @@ function makeApp({ html, Component }) {
       super(p);
       this.state = { page: 0, phase: "idle", dir: "d", landed: 0, sel: null, zg: 4, zgTouched: false, holdP: 0, entered: "", err: false, reveal: 0, revRoom: 0,
         zoom: null, cxArm: false, seen: {}, tipIdx: {}, tipsOff: false, leaveArm: false, fixSent: "", typeN: 0, tick: 0, af: 0, peek: false, toast: "", durP: null, brbP: null };
-      this.initCommon(p, "sdTipsM");
+      this.initCommon(p, "sdTipsM2");
       this.TIPS.p0 = this.TIPS.p0M = [{ t: "座位圖：選位子、保留", at: "menu", k: 0 }, { t: "我的座位：報到、讀多久", at: "menu", k: 1 }, { t: "下一頁", at: "menu", k: 2 },
         { t: "收集到的房間", at: "menu", k: 3 }, { t: "晚安", at: "menu", k: 4 }];
       const r = this.rng(11);
@@ -1268,7 +1271,7 @@ function makeApp({ html, Component }) {
     render() { return TPL_M(this.renderVals(), html); }
     renderVals() {
       const S = this.state, all = SEATS, cnt = (st) => all.filter((x) => x.st === st).length, { hold: H, sess: SS } = mine();
-      const sel = bySid(S.sel) || { sid: "", st: "free", dev: "" }, busy = !!(H || SS), canHold = !!S.sel && sel.st === "free" && !busy;
+      const lim = holdWait(), sel = bySid(S.sel) || { sid: "", st: "free", dev: "" }, busy = !!(H || SS), canHold = !!S.sel && sel.st === "free" && !busy && !lim;
       const W = (i) => (S.landed === i && S.phase === "idle" ? "w px" : "w");
       const G = (i) => i !== S.page ? "g hide" : S.phase === "out" ? "g out-" + S.dir : S.phase === "in" ? "g in-" + S.dir : "g idle";
       const tEnd = H && H.sid === sel.sid ? H.until : sel.end || 0, tMs = Math.max(0, tEnd - now());
@@ -1313,7 +1316,7 @@ function makeApp({ html, Component }) {
         nearest: () => { const zz2 = GROUPS[zgi], fr = zz2.n.concat(zz2.s).find((x) => x.st === "free") || all.find((x) => x.st === "free"); if (fr) this.setState({ sel: fr.sid, zg: fr.gi, zgTouched: true }); },
         canHold, showLock: !!S.sel && !canHold && !selTimer && sel.st !== "fix", showFix: !!S.sel && sel.st === "fix",
         ctlAx: tipOn && tip.at === "ctrl" ? ["left:50px;", "left:172px;", "right:50px;"][tip.k] : "", ctlBx: tipOn && tip.at === "ctrl" ? ["bottom:calc(100% + 14px);left:0", "bottom:calc(100% + 14px);left:0", "bottom:calc(100% + 14px);right:0"][tip.k] : "",
-        lockWhy: busy && sel.st === "free" ? "ONE AT A TIME" : NAMES[sel.st], holdCls: S.holdP > 0 ? "" : "breath",
+        lockWhy: busy && sel.st === "free" ? "ONE AT A TIME" : lim && sel.st === "free" ? "2 HOLDS / HOUR · " + tm(lim) : NAMES[sel.st], holdCls: S.holdP > 0 ? "" : "breath",
         ringStyle: "background:conic-gradient(#FF5A1F " + S.holdP * 3.6 + "deg,#2A2A2D 0)", gacha: S.holdP > 0, noGacha: !(S.holdP > 0), gachaUrl: this.rooms[Math.floor(S.tick / Math.max(1, 6 - S.holdP / 20)) % 11].url,
         hDown: () => { if (!canHold) return; const x = sel; clearInterval(this.hi); this.hi = setInterval(() => { const p = this.state.holdP + 4; if (p >= 100) { clearInterval(this.hi); this.doHold(x); } else this.setState({ holdP: p }); }, 48); },
         hUp: () => { clearInterval(this.hi); if (this.state.holdP < 100 && this.state.holdP > 0) this.setState({ holdP: 0 }); },
