@@ -124,6 +124,7 @@ body.nw-D{margin:0;background:#E9E8E3}
 .D .dots{-webkit-mask:radial-gradient(circle,#000 42%,transparent 48%) 0 0/5px 5px;mask:radial-gradient(circle,#000 42%,transparent 48%) 0 0/5px 5px;filter:grayscale(1) contrast(2.4) brightness(.9)}
 .D .dec{animation:decD 1.4s steps(7) both}
 @keyframes decD{0%{-webkit-mask-size:9px 9px;mask-size:9px 9px;filter:grayscale(1) contrast(2.4)}99%{-webkit-mask-size:2px 2px;mask-size:2px 2px;filter:none}100%{-webkit-mask:none;mask:none;filter:none}}
+.D .cb.fixon{background:#FFD23F;border-color:#FFD23F;color:#111}
 .D .toast{position:absolute;z-index:60;left:50%;bottom:76px;transform:translateX(-50%);background:#111;color:#E9E8E3;padding:12px 18px;font-size:12px;letter-spacing:.12em;box-shadow:4px 4px 0 #FF5A1F;animation:tipin .3s steps(3) both}
 
 /* ====== 手機版（深色儀表板） ====== */
@@ -218,7 +219,8 @@ body.nw-M{margin:0;background:#0D0D0E}
 .M .car{animation:blM 1s steps(1) infinite}
 .M .zin{animation:zinM .35s steps(4) both}
 @keyframes zinM{0%{transform:scale(.6);opacity:0}}
-.M .toast{position:absolute;z-index:60;left:50%;bottom:96px;transform:translateX(-50%);white-space:nowrap;background:#E9E8E3;color:#0D0D0E;padding:10px 14px;font-size:11px;letter-spacing:.12em;box-shadow:4px 4px 0 #FF5A1F;animation:tipinM .3s steps(3) both}
+.M .ctl.fixon{background:#FFD23F;color:#0D0D0E}
+.M .toast{position:absolute;z-index:60;left:50%;top:58px;transform:translateX(-50%);white-space:nowrap;background:#E9E8E3;color:#0D0D0E;padding:10px 14px;font-size:11px;letter-spacing:.12em;box-shadow:4px 4px 0 #FF5A1F;animation:tipinM .3s steps(3) both}
 
 /* ====== ?screen（模擬座位的桌上螢幕）、?admin（控制台） ====== */
 body.legacy{background:#0D0D0E;color:#E9E8E3;font-family:'JetBrains Mono','Noto Sans TC',monospace;overflow:auto}
@@ -274,7 +276,7 @@ const SIM_DESK_ON_PHONE = true;
 const ROOM_NAMES = ["春・櫻花茶室","夏・冰淇淋店","秋・楓葉書房","冬・暖爐雪夜","聖誕夜",
   "草莓蛋糕店","植物溫室","圖書館","星空臥室","萬聖節・魔藥小屋","吸血鬼・月夜古堡","秋意・南瓜小閣樓","冬・暖暖的家"];
 const ROOM_LIST = [1,2,3,4,6,7,8,9,10,11,12];           // 目前使用中的 11 間
-// ★ 房間動圖（從 Processing 錄下來的），放在 rooms/ 資料夾
+// ★ 房間動圖（從 Processing 錄下來的），放在跟 index.html 同一層
 const ROOM_IMG = {1:"icecream",2:"maple",3:"snownight",4:"xmas",6:"greenhouse",7:"library",8:"starbed",9:"witch",10:"vampire",11:"pumpkin",12:"warmhome"};
 const HTM_URL = "https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js";
 // ===============================================================
@@ -505,7 +507,8 @@ function mine() {
 const mmdd = (t) => { const d = new Date(t || Date.now()); return String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0"); };
 const collectedList = () => Object.values(myRooms || {}).filter(r => ROOM_LIST.includes(r.room)).sort((a, b) => (a.at || 0) - (b.at || 0))
   .map(r => ({ i: ROOM_LIST.indexOf(r.room), d: mmdd(r.at), s: SEAT[r.seat] ? SEAT[r.seat].sid : r.seat, m: r.min || 0 }));
-const ROOMS_UI = ROOM_LIST.map(id => ({ name: ROOM_NAMES[id], url: "rooms/" + ROOM_IMG[id] + ".webp" }));
+// ★ 12/14 房間動圖直接放在網站最外層（跟 index.html 同一層）
+const ROOMS_UI = ROOM_LIST.map(id => ({ name: ROOM_NAMES[id], url: ROOM_IMG[id] + ".webp" }));
 const HOLD_MSG = { one: "ONE AT A TIME", limit: HOLDS_PER_HOUR + " HOLDS / HOUR", taken: "TAKEN · TRY ANOTHER" };
 const CK_MSG = { noDevice: "DESK NOT READY · WAIT", notHeld: "HOLD EXPIRED", notMine: "NOT YOUR HOLD" };
 const NAMES = { free: "FREE", in: "IN USE", hold: "HELD", away: "AWAY", fix: "OUT OF ORDER" };
@@ -548,7 +551,7 @@ ${(V.qMenu) ? html`
 
 <section style="height: 100vh; position: relative; display: flex; flex-direction: column; overflow: hidden">
 <div style="position: relative; flex: 0 0 48%; background: #151515; color: #E9E8E3; overflow: hidden">
-<pre aria-label="NYCU" style="position: absolute; inset: 0; margin: 0; padding: 6px 0 0 4px; font: 12px/1.55 'JetBrains Mono', monospace; color: #8b8a85; white-space: pre; overflow: hidden">${V.ascii}</pre>
+<pre aria-label="NYCU" style="position: absolute; inset: 64px 0 0 0; margin: 0; padding: 0 0 0 4px; font: 12px/1.55 'JetBrains Mono', monospace; color: #8b8a85; white-space: pre; overflow: hidden">${V.ascii}</pre>
 <div style="position: absolute; left: 0; right: 0; bottom: -1px; display: flex; align-items: flex-end">
 ${(V.melt || []).map((m) => html`<span style=${m}></span>`)}
 </div>
@@ -985,7 +988,7 @@ ${(V.last2 || []).map((p) => html`<div class="card" style=${p.st}><img src=${p.u
 <button class=${V.d2} onClick=${V.go2} aria-label="我的座位"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9E8E3" stroke-width="1.6" aria-hidden="true"><path d="M6 3v9h12V3M4 12h16M6 12v9M18 12v9"></path></svg></button>
 <div style="position: relative">
 <button onClick=${V.next} aria-label=${V.nextLabel} style="width: 56px; height: 56px; border-radius: 50%; border: 0; background: #FF5A1F; display: grid; place-items: center; cursor: pointer; box-shadow: 0 0 0 4px #0D0D0E, 0 0 0 5px #2A2A2D, 0 0 18px rgba(255,90,31,.45); margin-top: -26px"><svg class="chev" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D0D0E" stroke-width="2.4" style=${V.chevStyle} aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
-${(V.qMenu) ? html`<div class="tip" style="bottom: calc(100% + 20px); left: 50%; margin-left: -120px"><span style="position: absolute; width: 0; height: 0; border: 7px solid transparent; top: 100%; left: 113px; border-top-color: #E9E8E3"></span><div style="display: flex; gap: 10px"><span class="px8" style="font-size: 9px; color: #FF5A1F; padding-top: 3px">${V.tipN}</span><span>${V.tipText}</span></div><div style="display: flex; justify-content: space-between; margin-top: 10px"><button class="tipb" onClick=${V.tipSkip}>SKIP</button><button class="tipb on" onClick=${V.tipNext}>${V.tipNextLbl}</button></div></div>` : null}
+${(V.qMenu) ? html`<div class="tip" style="bottom: calc(100% + 20px); ${V.mTipPos}"><span style="position: absolute; width: 0; height: 0; border: 7px solid transparent; top: 100%; ${V.mTipArr} border-top-color: #E9E8E3"></span><div style="display: flex; gap: 10px"><span class="px8" style="font-size: 9px; color: #FF5A1F; padding-top: 3px">${V.tipN}</span><span>${V.tipText}</span></div><div style="display: flex; justify-content: space-between; margin-top: 10px"><button class="tipb" onClick=${V.tipSkip}>SKIP</button><button class="tipb on" onClick=${V.tipNext}>${V.tipNextLbl}</button></div></div>` : null}
 </div>
 <button class=${V.d3} onClick=${V.go3} aria-label="房間"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9E8E3" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="14" height="14"></rect><path d="M7 3h14v14M3 17l4-4 4 4 3-3 3 3"></path></svg></button>
 <button class=${V.d4} onClick=${V.go4} aria-label="晚安"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9E8E3" stroke-width="1.6" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"></path></svg></button>
@@ -1042,14 +1045,16 @@ function makeApp({ html, Component }) {
     sessHandlers(SS, sv) {
       return {
         durs: [25, 50, 90, 0].map((d) => ({ t: d ? d : "∞", on: sv.goal === d, pick: () => { if (!SS) return; this.setState({ durP: { d, at: Date.now() } }); api.setGoal(SS.id, d); } })),
-        brb: () => { if (!SS) return; const on = !sv.away; this.setState({ brbP: { on, at: Date.now() } }); api.brb(SS.id, on); },
+        brb: () => { if (!SS) return; const on = !sv.away; this.setState({ brbP: { on, at: Date.now() } }); api.brb(SS.id, on);
+          this.toast(on ? "AWAY · 60 MIN 內回來" : "WELCOME BACK"); },   // ★ 12/14 按了有回饋
         leave: () => {
           if (!SS) return;
           if (!this.state.leaveArm) { this.setState({ leaveArm: true }); clearTimeout(this.la); this.la = setTimeout(() => this.setState({ leaveArm: false }), 3000); return; }
           const m = loadMine(); this.setState({ leaveArm: false, newI: SS.room });
           api.leave(SS.id).then(() => endSession(m)); setTimeout(() => this.go(3), 200);
         },
-        fix: () => { if (!SS || this.state.fixSent === SS.key) return; this.setState({ fixSent: SS.key }); api.report(SS.id, "報修", "手機回報"); },
+        fix: () => { if (!SS) return; if (this.state.fixSent === SS.key) { this.toast("已經報修過了"); return; }
+          this.setState({ fixSent: SS.key }); api.report(SS.id, "報修", "手機回報"); this.toast("REPORTED · 已通知管理員"); },   // ★ 12/14
       };
     }
     tipVals(tKey, extraOn) {
@@ -1067,7 +1072,12 @@ function makeApp({ html, Component }) {
         peekLbl: sim ? "模擬座位：點一下＝走到桌前看螢幕" : "報到碼在桌上的螢幕" };
     }
     initCommon(p, tipKey) {
+      // ★ 12/14 第一頁：一則一則指著右上角（手機是底部選單）的按鍵
+      const tp = (c) => ({ s: "top:66px;right:20px;outline:1.5px solid #E9E8E3", a: "bottom:100%;right:" + (c - 28) + "px;border-bottom-color:#111" });
       this.tipKey = tipKey; this.TIPS = {
+        p0: [{ t: "重看教學", at: "menu", ...tp(226) }, { t: "座位圖：選位子、保留", at: "menu", ...tp(180) }, { t: "我的座位：報到、讀多久", at: "menu", ...tp(134) },
+             { t: "收集到的房間", at: "menu", ...tp(88) }, { t: "晚安", at: "menu", ...tp(42) },
+             { t: "往下滑，換頁", at: "menu", s: "bottom:76px;left:50%;margin-left:-140px;outline:1.5px solid #E9E8E3", a: "top:100%;left:132px;border-top-color:#111" }],
         p1: [{ t: "空位，點選預約", at: "free", hl: "free" }, { t: "暫離", at: "away", hl: "away" }, { t: "保留", at: "hold", hl: "hold" }],
         p1s: [{ t: "按住 1.2 秒，保留 15 分", at: "ring" }],
         p2h: [{ t: "輸入桌上的 4 位數", at: "code" }, { t: "按兩次，取消保留", at: "cancel" }],
@@ -1146,7 +1156,7 @@ function makeApp({ html, Component }) {
       const sel = bySid(S.sel) || { sid: "", st: "free", dev: "" }, busy = !!(H || SS), canHold = !!S.sel && sel.st === "free" && !busy, gid = sel.sid.slice(0, 3);
       const tEnd = H && H.sid === sel.sid ? H.until : sel.end || 0, tMs = Math.max(0, tEnd - now());
       const selTimer = !!S.sel && (sel.st === "away" || sel.st === "hold"), isHoldT = sel.st === "hold", tMax = (isHoldT ? 15 : 60) * 60000;
-      const tKey = S.page === 1 ? (canHold && S.seen.p1 ? "p1s" : "p1") : S.page === 2 ? (S.reveal ? "" : H ? "p2h" : SS ? "p2i" : "") : S.page === 3 ? "p3" : "";
+      const tKey = S.page === 0 ? "p0" : S.page === 1 ? (canHold && S.seen.p1 ? "p1s" : "p1") : S.page === 2 ? (S.reveal ? "" : H ? "p2h" : SS ? "p2i" : "") : S.page === 3 ? "p3" : "";
       const { tip, tipOn, at, hlSt, btns } = this.tipVals(tKey, true);
       const W = (i) => (S.landed === i && S.phase === "idle" ? "w px" : "w");
       const G = (i) => i !== S.page ? "g hide" : S.phase === "out" ? "g out-" + S.dir : S.phase === "in" ? "g in-" + S.dir : "g idle";
@@ -1187,13 +1197,13 @@ function makeApp({ html, Component }) {
         tipOn, qMenu: at === "menu", qFree: at === "free", qAway: at === "away", qHold: at === "hold", qRing: at === "ring", qCode: at === "code", qCancel: at === "cancel", qDur: at === "dur", qCtrl: at === "ctrl", qRooms: at === "rooms",
         cxCls: S.cxArm ? "cx arm" : "cx", cxArm: !!S.cxArm, cxIdle: !S.cxArm,
         cancelHold: () => { if (!mine().hold) return; if (!this.state.cxArm) { this.setState({ cxArm: true }); clearTimeout(this.cxT); this.cxT = setTimeout(() => this.setState({ cxArm: false }), 3000); return; } this.setState({ cxArm: false, entered: "" }); api.cancel(); },
-        ...btns, tipPos: "", tipArr: "display:none",
+        ...btns, tipPos: tip && tip.s ? tip.s : "", tipArr: tip && tip.a ? "position:absolute;width:0;height:0;border:8px solid transparent;" + tip.a : "display:none",
         lockWhy: busy && sel.st === "free" ? "ONE AT A TIME" : NAMES[sel.st] || "",
         ringStyle: "background:conic-gradient(#FF5A1F " + S.holdP * 3.6 + "deg,#d6d5cf 0)",
         holdGhost: S.holdP > 0 ? "transform:scale(" + (1 + S.holdP / 400) + ");transition:transform .1s" : "",
         hDown: () => { if (!canHold) return; const x = sel; clearInterval(this.hi); this.hi = setInterval(() => { const p = this.state.holdP + 5; if (p >= 100) { clearInterval(this.hi); this.doHold(x); } else this.setState({ holdP: p }); }, 40); },
         hUp: () => { clearInterval(this.hi); if (this.state.holdP < 100 && this.state.holdP > 0) this.setState({ holdP: 0 }); },
-        mySeat: SS ? SS.sid : H ? H.sid : "G—·—", myState: H ? "HELD" : SS ? (sv.away ? "AWAY" : SS.f.phase === "setup" ? "HOW LONG?" : SS.f.phase === "done" ? "DONE" : "IN USE") : "—",
+        mySeat: SS ? SS.sid : H ? H.sid : "G—·—", myState: H ? "HELD" : SS ? (sv.away ? "AWAY · " + tm(Math.max(0, SS.awayEnd - now())) : SS.f.phase === "setup" ? "HOW LONG?" : SS.f.phase === "done" ? "DONE" : "IN USE") : "—",
         modeNone: !busy, modeHold: !!H, modeIn: !!SS && !H,
         holdLeft: H ? mm(H.left) : "", holdBar: "height:100%;background:#FF5A1F;width:" + (H ? H.left / 9 : 0) + "%",
         leds: Array(10).fill(ledCls), sim: dk.sim, simLbl: S.peek ? "SIM" : "SIM · TAP", codeShown: dk.code, peek: dk.peek, peekCur: dk.peekCur, peekLbl: dk.peekLbl,
@@ -1204,9 +1214,9 @@ function makeApp({ html, Component }) {
         segs: Array.from({ length: 25 }, (_, i) => (i < Math.round(sv.prog * 25) ? "sg on" : "sg")),
         elapsed: SS ? Math.floor(SS.f.studied / 60) + ":" + String(SS.f.studied % 60).padStart(2, "0") : "0:00",
         durs: hs.durs.map((d) => ({ t: d.t, cls: d.on ? "ch on" : "ch", pick: d.pick })),
-        brbCls: sv.away ? "cb on" : "cb", brbTxt: sv.away && SS ? Math.max(0, Math.ceil((SS.awayEnd - now()) / 60000)) + "'" : "BRB", brb: hs.brb,
+        brbCls: sv.away ? "cb on" : "cb", brbTxt: sv.away ? "BACK" : "BRB", brb: hs.brb,
         leaveCls: S.leaveArm ? "cb arm" : "cb", leaveTxt: S.leaveArm ? "?" : "LEAVE", leave: hs.leave,
-        fixCls: SS && S.fixSent === SS.key ? "cb on" : "cb", fixTxt: SS && S.fixSent === SS.key ? "SENT" : "FIX", fix: hs.fix,
+        fixCls: SS && S.fixSent === SS.key ? "cb fixon" : "cb", fixTxt: SS && S.fixSent === SS.key ? "SENT" : "FIX", fix: hs.fix,
         nGot: new Set(got).size,
         cards: this.rooms.map((rm, i) => { const c = col.filter((x) => x.i === i).pop(); return { ...rm, got: !!c, miss: !c, d: c ? c.d : "",
           cls: "card" + (S.newI === i && S.page === 3 ? " new" : ""), open: () => c && this.setState({ zoom: i }), aria: c ? rm.name + "，點開放大" : "尚未收集", rot: "transform:rotate(" + rots[i] + "deg)",
@@ -1228,6 +1238,8 @@ function makeApp({ html, Component }) {
       this.state = { page: 0, phase: "idle", dir: "d", landed: 0, sel: null, zg: 4, zgTouched: false, holdP: 0, entered: "", err: false, reveal: 0, revRoom: 0,
         zoom: null, cxArm: false, seen: {}, tipIdx: {}, tipsOff: false, leaveArm: false, fixSent: "", typeN: 0, tick: 0, af: 0, peek: false, toast: "", durP: null, brbP: null };
       this.initCommon(p, "sdTipsM");
+      this.TIPS.p0 = this.TIPS.p0M = [{ t: "座位圖：選位子、保留", at: "menu", k: 0 }, { t: "我的座位：報到、讀多久", at: "menu", k: 1 }, { t: "下一頁", at: "menu", k: 2 },
+        { t: "收集到的房間", at: "menu", k: 3 }, { t: "晚安", at: "menu", k: 4 }];
       const r = this.rng(11);
       for (let k = 0; k < 132; k++) r();
       const words = ["STUDY", "SEAT", "G05", "N3", "HOLD", "AWAY", "25'", "IN", "FREE", "ROOM", "BRB", "24H", "FOCUS"];
@@ -1262,7 +1274,9 @@ function makeApp({ html, Component }) {
       const tEnd = H && H.sid === sel.sid ? H.until : sel.end || 0, tMs = Math.max(0, tEnd - now());
       const selTimer = !!S.sel && (sel.st === "away" || sel.st === "hold"), isH = sel.st === "hold", tMax = (isH ? 15 : 60) * 60000, tc = isH ? "#FF5A1F" : "#4D7CFF";
       const revealOn = S.reveal > 0 && !!SS;
-      const tKey = S.page === 1 ? (canHold && S.seen.p1 ? "p1s" : "p1") : S.page === 2 ? (revealOn ? "" : H ? "p2h" : SS ? "p2i" : "") : S.page === 3 ? "p3" : "";
+      const tKey = S.page === 0 ? "p0" : S.page === 1 ? (canHold && S.seen.p1 ? "p1s" : "p1") : S.page === 2 ? (revealOn ? "" : H ? "p2h" : SS ? "p2i" : "") : S.page === 3 ? "p3" : "";
+      // ★ 12/14 手機第一頁的泡泡：底部選單五顆，泡泡跟著那一顆
+      const dockW = Math.min(innerWidth, 480), dk0 = this.TIPS.p0M, dTip = S.page === 0 && dk0 ? dk0[(S.tipIdx.p0 || 0)] : null;
       const { tip, tipOn, at, hlSt, btns } = this.tipVals(tKey, true);
       const mineSid = SS ? SS.sid : H ? H.sid : "", mineG = mineSid ? GROUPS.findIndex((q) => q.n.concat(q.s).some((x) => x.sid === mineSid)) : -1;
       const zgi = mineG >= 0 && !S.zgTouched ? mineG : S.zg, zgrp = GROUPS[zgi];
@@ -1276,7 +1290,9 @@ function makeApp({ html, Component }) {
       const rots = [3, -2, 2.5, -3, 1.5, -1.5, 2, -2.5, 1, -1, 2.5], zz = S.zoom !== null ? lastC(S.zoom) || {} : {};
       const today = todayMin() + (SS ? SS.min : 0), revI = Math.max(0, ROOM_LIST.indexOf(S.revRoom));
       return {
-        ...btns, qMenu: at === "menu", qFree: at === "free", qHold: at === "hold", qAway: at === "away", qRing: at === "ring", qCode: at === "code", qCancel: at === "cancel", qDur: at === "dur", qCtrl: at === "ctrl", qRooms: at === "rooms",
+        ...btns, qMenu: at === "menu",
+        mTipPos: (() => { if (!dTip) return "left:50%;margin-left:-120px"; const off = (dTip.k - 2) * dockW / 5, L = Math.max(-dockW / 2 + 8, Math.min(dockW / 2 - 248, off - 120)); return "left:calc(50% + " + L + "px)"; })(),
+        mTipArr: (() => { if (!dTip) return "left:113px;"; const off = (dTip.k - 2) * dockW / 5, L = Math.max(-dockW / 2 + 8, Math.min(dockW / 2 - 248, off - 120)); return "left:" + Math.round(off - L - 7) + "px;"; })(), qFree: at === "free", qHold: at === "hold", qAway: at === "away", qRing: at === "ring", qCode: at === "code", qCancel: at === "cancel", qDur: at === "dur", qCtrl: at === "ctrl", qRooms: at === "rooms",
         onWheel: (e) => { if (S.zoom !== null || Math.abs(e.deltaY) < 12) return; const t = Date.now(); if (this.lw && t - this.lw < 1100) return; this.lw = t; this.go(S.page + (e.deltaY > 0 ? 1 : -1)); },
         ts: (e) => { this.ty = e.touches[0].clientY; }, te: (e) => { if (S.zoom !== null || S.holdP > 0) return; const dy = this.ty - e.changedTouches[0].clientY; if (Math.abs(dy) > 70) this.go(S.page + (dy > 0 ? 1 : -1)); },
         next: () => this.go(S.page === 4 ? 0 : S.page + 1), nextLabel: S.page === 4 ? "回到開頭" : "下一頁", chevStyle: S.page === 4 ? "transform:rotate(180deg)" : "",
@@ -1316,14 +1332,14 @@ function makeApp({ html, Component }) {
         boxes: [0, 1, 2, 3].map((i) => ({ t: S.entered[i] || "", cls: "lcd" + (i === S.entered.length ? " cur" : "") })), boxCls: S.err ? "err" : "",
         keys: [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["", ""], ["0", "+"], ["<", ""]].map(([t, sub]) => ({ t: t === "<" ? "⌫" : t, sub, label: t === "<" ? "刪除" : t || "空白", cls: t ? "key" : "key fn", press: () => t && this.key(t) })),
         roomUrl: SS ? this.rooms[SS.room].url : "", roomName: SS ? this.rooms[SS.room].name : "",
-        phaseLbl: f.phase === "setup" ? "HOW LONG? · DESK" : f.phase === "done" ? "DONE · STUDIED" : sv.goal ? "FOCUS · LEFT" : "FREE · STUDIED",
-        phaseNum: f.phase === "setup" ? (sv.goal || "∞") + "′" : f.phase !== "done" && sv.goal ? (f.goal === sv.goal ? f.left : sv.goal) + "′" : f.studied + "′",
+        phaseLbl: sv.away ? "AWAY · BACK IN" : f.phase === "setup" ? "HOW LONG? · DESK" : f.phase === "done" ? "DONE · STUDIED" : sv.goal ? "FOCUS · LEFT" : "FREE · STUDIED",
+        phaseNum: sv.away && SS ? tm(Math.max(0, SS.awayEnd - now())) : f.phase === "setup" ? (sv.goal || "∞") + "′" : f.phase !== "done" && sv.goal ? (f.goal === sv.goal ? f.left : sv.goal) + "′" : f.studied + "′",
         segs: Array.from({ length: 20 }, (_, i) => "flex:1;height:14px;background:" + (i < Math.round(sv.prog * 20) ? "#FFD23F;box-shadow:0 0 6px rgba(255,210,63,.5)" : "#1c1c1f")),
         durs: hs.durs.map((d) => ({ t: d.t, cls: d.on ? "on" : "", pick: d.pick })),
         segI: "left:calc(3px + " + Math.max(0, [25, 50, 90, 0].indexOf(sv.goal)) + " * (25% - 1.5px))" + ([25, 50, 90, 0].includes(sv.goal) ? "" : ";opacity:0"),
-        brbCls: sv.away ? "ctl on" : "ctl", brbTxt: sv.away && SS ? Math.max(0, Math.ceil((SS.awayEnd - now()) / 60000)) + "′" : "BRB", brb: hs.brb,
+        brbCls: sv.away ? "ctl on" : "ctl", brbTxt: sv.away ? "BACK" : "BRB", brb: hs.brb,
         leaveCls: S.leaveArm ? "ctl arm" : "ctl", leaveTxt: S.leaveArm ? "AGAIN?" : "LEAVE", leave: hs.leave,
-        fixCls: SS && S.fixSent === SS.key ? "ctl on" : "ctl", fixTxt: SS && S.fixSent === SS.key ? "SENT" : "FIX", fix: hs.fix,
+        fixCls: SS && S.fixSent === SS.key ? "ctl fixon" : "ctl", fixTxt: SS && S.fixSent === SS.key ? "SENT" : "FIX", fix: hs.fix,
         revealOn, revCls: S.reveal === 1 ? "dots dec" : "", revName: S.reveal === 2 ? this.rooms[revI].name : "···", revNew: (got[revI] || 0) === 1, revOk: () => this.setState({ reveal: 0 }),
         nGot: Object.keys(got).length,
         cards: this.rooms.map((rm, i) => ({ url: rm.url, got: !!got[i], miss: !got[i], n: got[i] || 0, cap: got[i] ? rm.name : "— — —", no: String(i + 1).padStart(2, "0"),
