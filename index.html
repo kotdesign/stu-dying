@@ -354,6 +354,8 @@ function fakeOf(id, t) {
 
 // ---------- 座位狀態（12/07 版＋模擬的其他人＋故障） ----------
 //  st：empty 空位／used 有人／held 保留中／away 暫離／fix 故障（或座位 A 離線）
+// ★ 12/15 這個座位有沒有還沒修好的報修（repairs/{key} = { seat, done }）
+function repairOpen(id) { for (const k in repairs) { const r = repairs[k]; if (r && r.seat === id && !r.done) return true; } return false; }
 function stateOf(id) {
   const s = seats[id] || {}, dev = s.device || {}, hold = s.hold, real = isReal(id) && !DEMO;
   const offline = real && (!dev.updated || now() - dev.updated > OFFLINE_AFTER_MS);
@@ -369,7 +371,9 @@ function stateOf(id) {
   if (st === "empty" && holdActive) { st = "held"; end = hold.until; }
   if (st === "empty" && !isReal(id)) { const f = fakeOf(id, now()); st = f.st; end = f.end || 0; why = f.why || why; }
   if (offline && st !== "held") st = "fix";
-  return { st, offline, hold: holdActive ? hold : null, dev, awayLeft, end, why };
+  const repair = repairOpen(id);
+  if (repair) st = "fix";                                   // ★ 12/15 有人報修、管理員還沒按「已修好」→ 地圖上是故障（桌上 Processing 同時換成報修畫面）
+  return { st, offline, repair, hold: holdActive ? hold : null, dev, awayLeft, end, why };
 }
 // 專注時長：座位 A 用 Processing 傳的；模擬座位用報到時間自己算（真實分鐘）
 function focusOf(id) {
@@ -419,7 +423,7 @@ async function makeFirebaseDb() {
         Dm.onValue(R("seats"), s => { seats = s.val() || {}; if (first) { first = false; cb(); } render(); });
         Dm.onValue(R(`holds/${uid}`), s => { myHold = s.val(); render(); });
         Dm.onValue(R(`collections/${uid}`), s => { myRooms = s.val() || {}; render(); });
-        if (MODE === "admin") Dm.onValue(R("repairs"), s => { repairs = s.val() || {}; render(); });
+        Dm.onValue(R("repairs"), s => { repairs = s.val() || {}; render(); });   // ★ 12/15 每個模式都讀報修：報修中的座位顯示故障
       });
       U.signInAnonymously(auth).catch(err => fatal(`連線失敗：${esc(err.code || err.message)}<br>網路不通時，可以在網址後面加 ?demo 用展示模式。`));
     },
@@ -498,7 +502,11 @@ function makeApi(db) {
       else await db.set(`seats/${id}/cmd`, on ? { brb: true, at: db.TS, by: uid } : { back: true, at: db.TS, by: uid });
     },
     async setMin(key, m) { if (key) await db.update(`collections/${uid}/${key}`, { min: m }); },
-    async report(id, kind, note) { await db.push("repairs", { seat: id, kind, note: note || "", at: db.TS, done: false }); },
+    async report(id, kind, note) {
+      await db.push("repairs", { seat: id, kind, note: note || "", at: db.TS, done: false });
+      // ★ 12/15 報修後這個座位就不能坐了：模擬座位直接清成沒人（座位 A 由 Processing 自己結束、換成報修畫面）
+      if (simDesk(id)) await db.update(`seats/${id}/device`, { occupied: false, away: false, fphase: "off", updated: db.TS });
+    },
     async admin(id, act) {
       const p = `seats/${id}/device`;
       if (act === "used") await db.update(p, { occupied: true, away: false, awayUntil: null, room: ROOM_LIST[Math.floor(Math.random() * ROOM_LIST.length)], since: db.TS, updated: db.TS, autoUntil: isReal(id) ? 0 : Date.now() + AUTO_RELEASE_MS });
