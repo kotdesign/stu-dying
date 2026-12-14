@@ -219,6 +219,32 @@ body.nw-M{margin:0;background:#0D0D0E}
 .M .car{animation:blM 1s steps(1) infinite}
 .M .zin{animation:zinM .35s steps(4) both}
 @keyframes zinM{0%{transform:scale(.6);opacity:0}}
+.M .mapvp{flex:1 1 auto;min-height:150px;position:relative;overflow:hidden;touch-action:none;padding:0;background:#0a0a0b;cursor:grab}
+.M .mworld{position:absolute;left:0;top:0;width:1138px;height:669px;transform-origin:0 0;will-change:transform}
+.M .mroom{position:absolute;inset:0;border:2px solid #8b8a85;border-bottom-color:transparent}
+.M .maisle{position:absolute;background:#141416}
+.M .mico{position:absolute;display:grid;place-items:center;border:1px solid #3a3a3e;color:#8b8a85;background:repeating-linear-gradient(45deg,transparent 0 6px,#ffffff08 6px 7px)}
+.M .mdoor{position:absolute;font:12px 'JetBrains Mono','DotGothic16',monospace;color:#8b8a85}
+.M .mdesk{position:absolute;background:#2A2A2D}
+.M .mlab{position:absolute;font:11px Silkscreen,monospace;color:#0D0D0E;background:#8b8a85;padding:0 4px;line-height:14px}
+.M .mlab .g{position:absolute;left:50%;bottom:100%;width:28px;margin-left:-14px}
+.M .ms2{position:absolute;width:40px;height:24px;border:0;padding:0;border-radius:3px;display:grid;place-items:center;cursor:pointer;transition:transform .12s}
+.M .ms2.free{background:#E9E8E3}
+.M .ms2.in{background:#2A2A2D;outline:1px solid #3a3a3e;cursor:not-allowed}
+.M .ms2.hold{background:#FF5A1F}
+.M .ms2.away{background:rgba(77,124,255,.28);outline:1.5px solid #4D7CFF;outline-offset:-1.5px}
+.M .ms2.fix{background:repeating-linear-gradient(45deg,#111 0 3px,#FFD23F 3px 6px)}
+.M .ms2.sel{outline:2.5px solid #FF5A1F;outline-offset:3px;transform:scale(1.12);z-index:2}
+.M .ms2.me{outline:2.5px solid #FF5A1F;outline-offset:3px;z-index:3}
+.M .ms2.hl{animation:hlM .7s steps(2) infinite;z-index:4}
+.M .ms2 .yt{position:absolute;top:-17px;font:9px Silkscreen,monospace;background:#FF5A1F;color:#111;padding:0 3px;line-height:13px}
+.M .mmini{position:absolute;right:8px;top:8px;width:96px;aspect-ratio:1138/669;border:1px solid #3a3a3e;background:rgba(13,13,14,.85);pointer-events:none}
+.M .mmini i{position:absolute;width:4px;height:3px}
+.M .mmini .mrect{position:absolute;border:1.5px solid #FF5A1F;box-shadow:0 0 6px rgba(255,90,31,.5)}
+.M .mzb{position:absolute;right:8px;bottom:8px;display:grid;gap:6px}
+.M .mzb button{width:40px;height:40px;border:1px solid #3a3a3e;background:rgba(20,20,22,.92);color:#E9E8E3;font:18px 'JetBrains Mono',monospace;border-radius:6px;cursor:pointer}
+.M .mzb button:active{background:#2A2A2D}
+.M .mhint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#E9E8E3;color:#111;font-size:11px;padding:6px 10px;box-shadow:3px 3px 0 #FF5A1F;white-space:nowrap;pointer-events:none}
 .M .ctl.fixon{background:#FFD23F;color:#0D0D0E}
 .M .toast{position:absolute;z-index:60;left:50%;top:58px;transform:translateX(-50%);white-space:nowrap;background:#E9E8E3;color:#0D0D0E;padding:10px 14px;font-size:11px;letter-spacing:.12em;box-shadow:4px 4px 0 #FF5A1F;animation:tipinM .3s steps(3) both}
 
@@ -308,6 +334,8 @@ GP.forEach(([gx, gy], gi) => {
   }
   GROUPS.push(grp);
 });
+// ★ 12/14g 手機可拉動座位圖用的位置（平面圖座標，原點＝房間左上角 46,130）
+GROUPS.forEach((g, gi) => { const [gx, gy] = GP[gi]; g.n.concat(g.s).forEach((x, k) => { const n = k % 6; x.mx = gx - 46 + 5 + 49.33 * n; x.my = (k < 6 ? gy - 26 : gy + 40) - 130; }); });
 const isReal = (id) => !!(SEAT[id] && SEAT[id].real);
 const simDesk = (id) => DEMO || !isReal(id);          // 沒有 Processing 的座位：網站自己產生報到碼
 
@@ -1105,20 +1133,21 @@ ${(V.qHold) ? html`<div class="tip" style="top: calc(100% + 14px); right: -30px"
 ${(V.qAway) ? html`<div class="tip" style="top: calc(100% + 14px); right: -6px"><span style="position: absolute; width: 0; height: 0; border: 7px solid transparent; bottom: 100%; right: 24px; border-bottom-color: #E9E8E3"></span><div style="display: flex; gap: 10px"><span class="px8" style="font-size: 9px; color: #FF5A1F; padding-top: 3px">${V.tipN}</span><span>${V.tipText}</span></div><div style="display: flex; justify-content: space-between; margin-top: 10px"><button class="tipb" onClick=${V.tipSkip}>SKIP</button><button class="tipb on" onClick=${V.tipNext}>${V.tipNextLbl}</button></div></div>` : null}</span>
 </span>
 </div>
-<div class="pnl" style="padding: 10px">
-<div style="position: relative; aspect-ratio: 1138 / 669; border: 1.5px solid #8b8a85; border-bottom: 0">
-<span style="position: absolute; left: 30.05%; top: 3%; width: 5.1%; height: 89%; background: repeating-linear-gradient(180deg, #2A2A2D 0 4px, transparent 4px 8px) 50% 0 / 1px 100% no-repeat"></span><span style="position: absolute; left: 64%; top: 3%; width: 5.1%; height: 89%; background: repeating-linear-gradient(180deg, #2A2A2D 0 4px, transparent 4px 8px) 50% 0 / 1px 100% no-repeat"></span>
-<span style="position: absolute; left: 4.2%; top: 40.4%; width: 8.1%; height: 7.8%; border: 1px solid #3a3a3e"></span><span style="position: absolute; left: 14.9%; top: 51.9%; width: 12.8%; height: 27.6%; border: 1px solid #3a3a3e; background: repeating-linear-gradient(45deg, transparent 0 4px, #1c1c1f 4px 5px)"></span>
-${(V.mini || []).map((gr) => html`<button onClick=${gr.pick} aria-label=${gr.id} style=${gr.pos}><span style="position: absolute; inset: 0; background: #2A2A2D"></span>${(gr.seats || []).map((x) => html`<span class=${x.cls} style=${x.pos}></span>`)}<span style=${gr.ring}></span></button>`)}
+<div class="pnl mapvp" ref=${V.vpRef} onPointerDown=${V.mpDown} onPointerMove=${V.mpMove} onPointerUp=${V.mpUp} onPointerCancel=${V.mpUp} onWheel=${V.mpWheel} onTouchStart=${V.stopT} onTouchMove=${V.stopT} onTouchEnd=${V.stopT}>
+<div class="mworld" ref=${V.worldRef} style=${V.worldStyle}>
+<div class="mroom"></div>
+<span class="maisle" style="left: 342px; top: 21px; width: 58px; height: 594px"></span><span class="maisle" style="left: 728px; top: 21px; width: 58px; height: 594px"></span><span class="maisle" style="left: 342px; top: 614px; width: 726px; height: 43px"></span>
+<span class="mico" style="left: 48px; top: 271px; width: 92px; height: 52px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4D7CFF" stroke-width="1.6" aria-hidden="true"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"></path></svg></span>
+<span class="mico" style="left: 170px; top: 347px; width: 146px; height: 185px; font: 12px 'JetBrains Mono', monospace">WC</span>
+<span class="mdoor" style="left: 972px; top: 636px">↓ ${V.doorLbl}</span>
+${(V.mgroups || []).map((g) => html`<span class="mdesk" style=${g.desk}></span><span class=${g.lcls} style=${g.lab}>${g.id}${(g.gh) ? html`<svg class=${V.g1} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#0D0D0E" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}</span>`)}
+${(V.mseats || []).map((x) => html`<button class=${x.cls} style=${x.pos} onClick=${x.pick} aria-label=${x.label}>${(x.ghost) ? html`<svg viewBox="0 0 12 10" width="14" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#E9E8E3" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#0D0D0E" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}${(x.me) ? html`<span class="yt">YOU</span>` : null}<span style=${x.bar}></span></button>`)}
 </div>
-<div style="height: 1.5px; background: linear-gradient(90deg, #8b8a85 0 85%, transparent 85% 91%, #8b8a85 91%)"></div>
+<div class="mmini" aria-hidden="true">${(V.mdots || []).map((d) => html`<i style=${d}></i>`)}<b class="mrect" style=${V.miniRect}></b></div>
+<div class="mzb"><button onClick=${V.zIn} aria-label=${V.zInLbl}>+</button><button onClick=${V.zOut} aria-label=${V.zOutLbl}>−</button><button onClick=${V.zMe} aria-label=${V.zMeLbl} style="font-size: 14px">◎</button></div>
+${(V.mHint) ? html`<div class="mhint">${V.mHintT}</div>` : null}
 </div>
-<div class="pnl" style="padding: 14px 10px 12px; display: grid; justify-items: center; gap: 8px">
-<div style="display: flex; gap: 6px">${(V.zN || []).map((x) => html`<button class=${x.cls} style=${x.st} onClick=${x.pick} aria-label=${x.label}><span style=${x.bar}></span>${(x.me) ? html`<svg class=${x.meG} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class="px8 youtag">YOU</span>` : null}${(x.ghost) ? html`<svg class="mg" viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}</button>`)}</div>
-<div style="width: min(336px, 100%); height: 26px; background: #2A2A2D; position: relative; display: grid; place-items: center"><span style="position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: #0D0D0E"></span><span style="position: relative; font-size: 13px; font-weight: 700; letter-spacing: .2em"><svg class=${V.g1} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class=${V.w1}>${V.zg}</span></span></div>
-<div style="display: flex; gap: 6px">${(V.zS || []).map((x) => html`<button class=${x.cls} style=${x.st} onClick=${x.pick} aria-label=${x.label}><span style=${x.bar}></span>${(x.me) ? html`<svg class=${x.meG} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class="px8 youtag">YOU</span>` : null}${(x.ghost) ? html`<svg class="mg" viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}</button>`)}</div>
-</div>
-<div class="pnl" style="flex: 1; min-height: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center">
+<div class="pnl" style="flex: none; min-height: 112px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: center">
 ${(V.noSel) ? html`
 <div style="display: grid; justify-items: center; gap: 14px"><span class="lbl">TAP A WHITE SEAT</span><button onClick=${V.nearest} class="key" style="width: 180px; font-size: 12px; letter-spacing: .14em; grid-auto-flow: column; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>AUTO</button></div>
 ` : null}
@@ -1190,8 +1219,8 @@ ${(V.modeIn) ? html`
 <div style="display: grid; gap: 4px"><span class="lbl">IN SESSION · SEAT</span><span style="font-size: 24px; font-weight: 500; position: relative"><svg class=${V.g2} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class=${V.w2}>${V.mySeat}</span></span></div>
 <span style="display: flex; gap: 6px; align-items: center; font-size: 9px; letter-spacing: .14em; border: 1px solid #2A2A2D; padding: 5px 8px; color: #8CCB7A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #8CCB7A; box-shadow: 0 0 6px #8CCB7A"></span>DESK SYNC</span>
 </div>
-<div class="pnl" style="padding: 10px">
-<div class="scan"><img src=${V.roomUrl} alt=${V.roomName} style="width: 100%; aspect-ratio: 250 / 218; display: block; image-rendering: pixelated; background: #080809" /></div>
+<div class="pnl" style="padding: 10px; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column">
+<div class="scan" style="flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; background: #080809"><img src=${V.roomUrl} alt=${V.roomName} style="height: 100%; max-width: 100%; aspect-ratio: 250 / 218; object-fit: contain; display: block; image-rendering: pixelated" /></div>
 <div style="display: flex; gap: 3px; margin-top: 8px"><span class="led on"></span><span class="led on"></span><span class="led on"></span><span class="led on"></span><span class="led on"></span></div>
 </div>
 <div style="display: flex; justify-content: space-between; align-items: center"><div style="display: grid; gap: 4px"><span class="lbl">${V.phaseLbl}</span><span class="px8" style="font-size: 34px; line-height: 1">${V.phaseNum}</span></div><div style="display: flex; gap: 2px; width: 150px">${(V.segs || []).map((sg) => html`<span style=${sg}></span>`)}</div></div>
@@ -1211,7 +1240,7 @@ ${(V.qCtrl) ? html`<div class="tip" style=${V.ctlBx}><span style="position: abso
 ${(V.revealOn) ? html`
 <div style="position: absolute; inset: 0; z-index: 25; background: #0D0D0E; padding: 70px 22px 96px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center">
 <span class="lbl" style="color: #8CCB7A">CHECK-IN OK · ROOM DECODED</span>
-<div class="pnl" style="padding: 10px; width: 100%; box-sizing: border-box"><img class=${V.revCls} src=${V.roomUrl} alt=${V.roomName} style="width: 100%; aspect-ratio: 250 / 218; display: block; image-rendering: pixelated; background: #080809" /></div>
+<div class="pnl" style="padding: 10px; width: 100%; box-sizing: border-box"><img class=${V.revCls} src=${V.roomUrl} alt=${V.roomName} style="width: 100%; max-height: calc(var(--H) - 400px); aspect-ratio: 250 / 218; object-fit: contain; display: block; image-rendering: pixelated; background: #080809" /></div>
 <div style="font: 28px/1.2 'DotGothic16', monospace">${V.revName}</div>
 <div style="display: flex; gap: 10px; align-items: center"><span class="lbl">ROOMS</span><span class="px8" style="font-size: 18px">${V.nGot}/11</span>${(V.revNew) ? html`<span class="px8" style="background: #FF5A1F; color: #0D0D0E; font-size: 10px; padding: 3px 6px">NEW</span>` : null}</div>
 <button onClick=${V.revOk} class="key" style="margin-top: auto; width: 100%; height: 52px; font-size: 12px; letter-spacing: .2em">OK</button>
@@ -1314,20 +1343,21 @@ ${(V.qHold) ? html`<div class="tip" style="top: calc(100% + 14px); right: -30px"
 ${(V.qAway) ? html`<div class="tip" style="top: calc(100% + 14px); right: -6px"><span style="position: absolute; width: 0; height: 0; border: 7px solid transparent; bottom: 100%; right: 24px; border-bottom-color: #E9E8E3"></span><div style="display: flex; gap: 10px"><span class="px8" style="font-size: 9px; color: #FF5A1F; padding-top: 3px">${V.tipN}</span><span>${V.tipText}</span></div><div style="display: flex; justify-content: space-between; margin-top: 10px"><button class="tipb" onClick=${V.tipSkip}>略過</button><button class="tipb on" onClick=${V.tipNext}>${V.tipNextLbl}</button></div></div>` : null}</span>
 </span>
 </div>
-<div class="pnl" style="padding: 10px">
-<div style="position: relative; aspect-ratio: 1138 / 669; border: 1.5px solid #8b8a85; border-bottom: 0">
-<span style="position: absolute; left: 30.05%; top: 3%; width: 5.1%; height: 89%; background: repeating-linear-gradient(180deg, #2A2A2D 0 4px, transparent 4px 8px) 50% 0 / 1px 100% no-repeat"></span><span style="position: absolute; left: 64%; top: 3%; width: 5.1%; height: 89%; background: repeating-linear-gradient(180deg, #2A2A2D 0 4px, transparent 4px 8px) 50% 0 / 1px 100% no-repeat"></span>
-<span style="position: absolute; left: 4.2%; top: 40.4%; width: 8.1%; height: 7.8%; border: 1px solid #3a3a3e"></span><span style="position: absolute; left: 14.9%; top: 51.9%; width: 12.8%; height: 27.6%; border: 1px solid #3a3a3e; background: repeating-linear-gradient(45deg, transparent 0 4px, #1c1c1f 4px 5px)"></span>
-${(V.mini || []).map((gr) => html`<button onClick=${gr.pick} aria-label=${gr.id} style=${gr.pos}><span style="position: absolute; inset: 0; background: #2A2A2D"></span>${(gr.seats || []).map((x) => html`<span class=${x.cls} style=${x.pos}></span>`)}<span style=${gr.ring}></span></button>`)}
+<div class="pnl mapvp" ref=${V.vpRef} onPointerDown=${V.mpDown} onPointerMove=${V.mpMove} onPointerUp=${V.mpUp} onPointerCancel=${V.mpUp} onWheel=${V.mpWheel} onTouchStart=${V.stopT} onTouchMove=${V.stopT} onTouchEnd=${V.stopT}>
+<div class="mworld" ref=${V.worldRef} style=${V.worldStyle}>
+<div class="mroom"></div>
+<span class="maisle" style="left: 342px; top: 21px; width: 58px; height: 594px"></span><span class="maisle" style="left: 728px; top: 21px; width: 58px; height: 594px"></span><span class="maisle" style="left: 342px; top: 614px; width: 726px; height: 43px"></span>
+<span class="mico" style="left: 48px; top: 271px; width: 92px; height: 52px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4D7CFF" stroke-width="1.6" aria-hidden="true"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"></path></svg></span>
+<span class="mico" style="left: 170px; top: 347px; width: 146px; height: 185px; font: 12px 'JetBrains Mono', monospace">WC</span>
+<span class="mdoor" style="left: 972px; top: 636px">↓ ${V.doorLbl}</span>
+${(V.mgroups || []).map((g) => html`<span class="mdesk" style=${g.desk}></span><span class=${g.lcls} style=${g.lab}>${g.id}${(g.gh) ? html`<svg class=${V.g1} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#0D0D0E" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}</span>`)}
+${(V.mseats || []).map((x) => html`<button class=${x.cls} style=${x.pos} onClick=${x.pick} aria-label=${x.label}>${(x.ghost) ? html`<svg viewBox="0 0 12 10" width="14" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#E9E8E3" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#0D0D0E" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}${(x.me) ? html`<span class="yt">你</span>` : null}<span style=${x.bar}></span></button>`)}
 </div>
-<div style="height: 1.5px; background: linear-gradient(90deg, #8b8a85 0 85%, transparent 85% 91%, #8b8a85 91%)"></div>
+<div class="mmini" aria-hidden="true">${(V.mdots || []).map((d) => html`<i style=${d}></i>`)}<b class="mrect" style=${V.miniRect}></b></div>
+<div class="mzb"><button onClick=${V.zIn} aria-label=${V.zInLbl}>+</button><button onClick=${V.zOut} aria-label=${V.zOutLbl}>−</button><button onClick=${V.zMe} aria-label=${V.zMeLbl} style="font-size: 14px">◎</button></div>
+${(V.mHint) ? html`<div class="mhint">${V.mHintT}</div>` : null}
 </div>
-<div class="pnl" style="padding: 14px 10px 12px; display: grid; justify-items: center; gap: 8px">
-<div style="display: flex; gap: 6px">${(V.zN || []).map((x) => html`<button class=${x.cls} style=${x.st} onClick=${x.pick} aria-label=${x.label}><span style=${x.bar}></span>${(x.me) ? html`<svg class=${x.meG} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class="px8 youtag">你</span>` : null}${(x.ghost) ? html`<svg class="mg" viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}</button>`)}</div>
-<div style="width: min(336px, 100%); height: 26px; background: #2A2A2D; position: relative; display: grid; place-items: center"><span style="position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: #0D0D0E"></span><span style="position: relative; font-size: 13px; font-weight: 700; letter-spacing: .2em"><svg class=${V.g1} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class=${V.w1}>${V.zg}</span></span></div>
-<div style="display: flex; gap: 6px">${(V.zS || []).map((x) => html`<button class=${x.cls} style=${x.st} onClick=${x.pick} aria-label=${x.label}><span style=${x.bar}></span>${(x.me) ? html`<svg class=${x.meG} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class="px8 youtag">你</span>` : null}${(x.ghost) ? html`<svg class="mg" viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>` : null}</button>`)}</div>
-</div>
-<div class="pnl" style="flex: 1; min-height: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center">
+<div class="pnl" style="flex: none; min-height: 112px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: center">
 ${(V.noSel) ? html`
 <div style="display: grid; justify-items: center; gap: 14px"><span class="lbl">點空位，進行預約</span><button onClick=${V.nearest} class="key" style="width: 180px; font-size: 12px; letter-spacing: .14em; grid-auto-flow: column; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>自動</button></div>
 ` : null}
@@ -1399,8 +1429,8 @@ ${(V.modeIn) ? html`
 <div style="display: grid; gap: 4px"><span class="lbl">使用中 · 座位</span><span style="font-size: 24px; font-weight: 500; position: relative"><svg class=${V.g2} viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#111" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg><span class=${V.w2}>${V.mySeat}</span></span></div>
 <span style="display: flex; gap: 6px; align-items: center; font-size: 9px; letter-spacing: .14em; border: 1px solid #2A2A2D; padding: 5px 8px; color: #8CCB7A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #8CCB7A; box-shadow: 0 0 6px #8CCB7A"></span>桌上同步</span>
 </div>
-<div class="pnl" style="padding: 10px">
-<div class="scan"><img src=${V.roomUrl} alt=${V.roomName} style="width: 100%; aspect-ratio: 250 / 218; display: block; image-rendering: pixelated; background: #080809" /></div>
+<div class="pnl" style="padding: 10px; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column">
+<div class="scan" style="flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; background: #080809"><img src=${V.roomUrl} alt=${V.roomName} style="height: 100%; max-width: 100%; aspect-ratio: 250 / 218; object-fit: contain; display: block; image-rendering: pixelated" /></div>
 <div style="display: flex; gap: 3px; margin-top: 8px"><span class="led on"></span><span class="led on"></span><span class="led on"></span><span class="led on"></span><span class="led on"></span></div>
 </div>
 <div style="display: flex; justify-content: space-between; align-items: center"><div style="display: grid; gap: 4px"><span class="lbl">${V.phaseLbl}</span><span class="px8" style="font-size: 34px; line-height: 1">${V.phaseNum}</span></div><div style="display: flex; gap: 2px; width: 150px">${(V.segs || []).map((sg) => html`<span style=${sg}></span>`)}</div></div>
@@ -1420,7 +1450,7 @@ ${(V.qCtrl) ? html`<div class="tip" style=${V.ctlBx}><span style="position: abso
 ${(V.revealOn) ? html`
 <div style="position: absolute; inset: 0; z-index: 25; background: #0D0D0E; padding: 70px 22px 96px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center">
 <span class="lbl" style="color: #8CCB7A">報到成功 · 房間揭曉</span>
-<div class="pnl" style="padding: 10px; width: 100%; box-sizing: border-box"><img class=${V.revCls} src=${V.roomUrl} alt=${V.roomName} style="width: 100%; aspect-ratio: 250 / 218; display: block; image-rendering: pixelated; background: #080809" /></div>
+<div class="pnl" style="padding: 10px; width: 100%; box-sizing: border-box"><img class=${V.revCls} src=${V.roomUrl} alt=${V.roomName} style="width: 100%; max-height: calc(var(--H) - 400px); aspect-ratio: 250 / 218; object-fit: contain; display: block; image-rendering: pixelated; background: #080809" /></div>
 <div style="font: 28px/1.2 'DotGothic16', monospace">${V.revName}</div>
 <div style="display: flex; gap: 10px; align-items: center"><span class="lbl">ROOMS</span><span class="px8" style="font-size: 18px">${V.nGot}/11</span>${(V.revNew) ? html`<span class="px8" style="background: #FF5A1F; color: #0D0D0E; font-size: 10px; padding: 3px 6px">新</span>` : null}</div>
 <button onClick=${V.revOk} class="key" style="margin-top: auto; width: 100%; height: 52px; font-size: 12px; letter-spacing: .2em">好</button>
@@ -1499,6 +1529,7 @@ function makeApp({ html, Component }) {
       this.setState({ phase: "out", dir: n > page ? "d" : "u" });
       setTimeout(() => this.setState({ page: n, phase: "in", typeN: n === 4 ? 0 : this.state.typeN }), 430);
       setTimeout(() => this.setState({ phase: "idle", landed: n }), 1020);
+      if (n === 1 && !this.mhShown) { this.mhShown = true; setTimeout(() => this.setState({ mh: true }), 1000); setTimeout(() => this.setState({ mh: false }), 5000); }
     }
     async doHold(x) {
       this.setState({ holdP: 0 });
@@ -1757,7 +1788,43 @@ function makeApp({ html, Component }) {
       const sk = []; for (let y = 0; y < 52; y++) { let a = ""; for (let x = 0; x < 64; x++) { const v = r(); a += v < .05 ? "·" : v < .06 ? "z" : v > .993 ? "+" : " "; } sk.push(a); } this.sky = sk.join("\n");
       const mo = []; for (let y = -6; y <= 6; y++) { let l = ""; for (let x = -12; x <= 12; x++) { const A = (x / 2) ** 2 + y * y <= 36, B = (x / 2 + 2.4) ** 2 + (y - 1) ** 2 <= 29; l += A && !B ? ((x + y) % 3 === 0 ? "@" : "#") : " "; } mo.push(l); } this.moon = mo.join("\n");
     }
-    componentDidMount() { super.componentDidMount(); this.startTimers(); }
+    // ★ 12/14g 可以拉動的座位圖（像遊戲地圖）：位置存在 this.pz，拖的時候直接改畫面，不用整頁重畫
+    componentDidMount() {
+      super.componentDidMount(); this.startTimers();
+      this.pz = this.pz || { k: 1.1, tx: 0, ty: 0, init: false };
+      requestAnimationFrame(() => this.mapHome());
+      this.onRs = () => this.mapApply(); addEventListener("resize", this.onRs);
+    }
+    componentWillUnmount() { super.componentWillUnmount(); removeEventListener("resize", this.onRs); }
+    mapClamp() {
+      const z = this.pz, v = this.vpEl; if (!v) return;
+      const W = v.clientWidth, H = v.clientHeight, kmin = Math.min(W / 1138, H / 669);
+      z.k = Math.max(kmin, Math.min(2.4, z.k));
+      const w = 1138 * z.k, h = 669 * z.k;
+      z.tx = w < W ? (W - w) / 2 : Math.min(16, Math.max(W - w - 16, z.tx));
+      z.ty = h < H ? (H - h) / 2 : Math.min(16, Math.max(H - h - 16, z.ty));
+    }
+    mapApply() {
+      this.mapClamp(); const z = this.pz;
+      if (this.wEl) this.wEl.style.transform = "translate(" + z.tx + "px," + z.ty + "px) scale(" + z.k + ")";
+      const r = this.vpEl && this.vpEl.querySelector(".mrect"); if (r) r.setAttribute("style", this.miniRect());
+    }
+    miniRect() {
+      const z = this.pz, v = this.vpEl; if (!z || !v) return "display:none";
+      const W = v.clientWidth, H = v.clientHeight, x = Math.max(0, -z.tx / z.k) / 1138, y = Math.max(0, -z.ty / z.k) / 669;
+      return "left:" + (x * 100).toFixed(1) + "%;top:" + (y * 100).toFixed(1) + "%;width:" + Math.min(100 - x * 100, W / z.k / 1138 * 100).toFixed(1) + "%;height:" + Math.min(100 - y * 100, H / z.k / 669 * 100).toFixed(1) + "%";
+    }
+    mapCenter(x, k) {
+      if (!this.vpEl || !x) return; const z = this.pz; if (k) z.k = k;
+      const W = this.vpEl.clientWidth, H = this.vpEl.clientHeight;
+      z.tx = W / 2 - (x.mx + 20) * z.k; z.ty = H / 2 - (x.my + 12) * z.k; z.init = true; this.mapApply();
+    }
+    mapHome() { const m = mine(), id = (m.sess && m.sess.id) || (m.hold && m.hold.id) || (this.state.sel && bySid(this.state.sel) && bySid(this.state.sel).id) || "A"; this.mapCenter(SEAT[id], 1.1); }
+    mapZoom(f, cx, cy) {
+      const z = this.pz, v = this.vpEl; if (!v) return;
+      if (cx == null) { cx = v.clientWidth / 2; cy = v.clientHeight / 2; }
+      const nk = Math.max(0.2, Math.min(2.4, z.k * f)); z.tx = cx - (cx - z.tx) * nk / z.k; z.ty = cy - (cy - z.ty) * nk / z.k; z.k = nk; this.mapApply();
+    }
     seaFrame(af) {
       const F = 190, f = af % F, e = (t) => t * t * (3 - 2 * t);
       const p = f < 60 ? 0 : f < 110 ? e((f - 60) / 50) : f < 145 ? 1 : f < 185 ? 1 - e((f - 145) / 40) : 0, out = [];
@@ -1793,6 +1860,39 @@ function makeApp({ html, Component }) {
       const today = todayMin() + (SS ? SS.min : 0), revI = Math.max(0, ROOM_LIST.indexOf(S.revRoom));
       return {
         ...btns, qMenu: at === "menu",
+        // ★ 12/14g 可以拉動的座位圖
+        vpRef: (el) => { this.vpEl = el; }, worldRef: (el) => { this.wEl = el; },
+        worldStyle: this.pz ? "transform:translate(" + this.pz.tx + "px," + this.pz.ty + "px) scale(" + this.pz.k + ")" : "",
+        stopT: (e) => e.stopPropagation(),
+        mpWheel: (e) => { e.stopPropagation(); e.preventDefault(); const r = this.vpEl.getBoundingClientRect(); this.mapZoom(e.deltaY < 0 ? 1.12 : 0.89, e.clientX - r.left, e.clientY - r.top); },
+        mpDown: (e) => { if (e.target.closest(".mzb")) return; this.pts = this.pts || new Map(); this.pts.set(e.pointerId, [e.clientX, e.clientY]); this.mv = 0; this.mpId = e.pointerId; cancelAnimationFrame(this.glide); this.vel = [0, 0]; this.lt = performance.now(); },
+        mpMove: (e) => {
+          const P = this.pts; if (!P || !P.has(e.pointerId)) return; const p = P.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+          if (P.size === 1) {
+            this.mv += Math.abs(dx) + Math.abs(dy); if (this.mv < 6) return;
+            try { this.vpEl.setPointerCapture(e.pointerId); } catch (er) {}
+            this.pz.tx += dx; this.pz.ty += dy; const t = performance.now(), dt = Math.max(1, t - this.lt); this.vel = [dx / dt * 16, dy / dt * 16]; this.lt = t; P.set(e.pointerId, [e.clientX, e.clientY]); this.mapApply();
+          } else {
+            const [a, b] = [...P.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); P.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...P.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
+            const r = this.vpEl.getBoundingClientRect(); this.mv = 99; if (d0 > 0) this.mapZoom(d1 / d0, (c[0] + d[0]) / 2 - r.left, (c[1] + d[1]) / 2 - r.top);
+          }
+        },
+        mpUp: (e) => {
+          const P = this.pts; if (!P) return; P.delete(e.pointerId);
+          if (P.size === 0 && this.mv > 6 && Math.hypot(...this.vel) > 1) { const g = () => { this.vel = [this.vel[0] * 0.92, this.vel[1] * 0.92]; this.pz.tx += this.vel[0]; this.pz.ty += this.vel[1]; this.mapApply(); if (Math.hypot(...this.vel) > 0.3) this.glide = requestAnimationFrame(g); }; this.glide = requestAnimationFrame(g); }
+          setTimeout(() => { this.mv = 0; }, 0);
+        },
+        zIn: () => this.mapZoom(1.35), zOut: () => this.mapZoom(1 / 1.35), zMe: () => this.mapHome(),
+        zInLbl: L("Zoom in", "放大"), zOutLbl: L("Zoom out", "縮小"), zMeLbl: L("Back to my seat", "回到我的座位"), doorLbl: L("ENTRANCE", "入口"),
+        mHint: !!S.mh && S.page === 1, mHintT: L("Drag · pinch to zoom · tap a seat", "拖拉移動 · 兩指縮放 · 點座位"),
+        mgroups: GROUPS.map((q, gi) => ({ id: q.id, desk: "left:" + (GP[gi][0] - 46) + "px;top:" + (GP[gi][1] - 130) + "px;width:296px;height:38px",
+          lab: "left:" + (GP[gi][0] - 50) + "px;top:" + (GP[gi][1] - 118) + "px", gh: q.id === (mineSid ? "" : "G05"), lcls: "mlab " + (q.id === "G05" ? W(1) : "w") })),
+        mseats: all.map((x) => ({ label: x.sid + " " + NAMES[x.st] + (x.sid === mineSid ? L(" · your seat", " · 你的座位") : x.dev ? " · LIVE" : ""), me: x.sid === mineSid, ghost: x.st === "in" && x.sid !== mineSid,
+          cls: "ms2 " + x.st + (x.sid === mineSid ? " me" : "") + (x.sid === S.sel && x.sid !== mineSid ? " sel" : "") + (hlSt && x.st === hlSt ? " hl" : ""), pos: "left:" + x.mx.toFixed(1) + "px;top:" + x.my + "px",
+          bar: x.st === "away" || x.st === "hold" ? "position:absolute;left:4px;bottom:3px;height:3px;border-radius:2px;background:" + (x.st === "hold" ? "#111" : "#4D7CFF") + ";width:" + Math.max(3, Math.round(30 * Math.min(1, ((x.end || 0) - now()) / ((x.st === "hold" ? 15 : 60) * 60000)))) + "px" : "display:none",
+          pick: () => { if (this.mv > 6) return; if (x.st !== "in" || x.sid === S.sel) this.setState({ sel: x.sid === S.sel ? null : x.sid }); } })),
+        mdots: all.map((x) => "left:" + (x.mx / 1138 * 100).toFixed(1) + "%;top:" + (x.my / 669 * 100).toFixed(1) + "%;background:" + ({ free: "#E9E8E3", in: "#3a3a3e", hold: "#FF5A1F", away: "#4D7CFF", fix: "#FFD23F" }[x.st]) + (x.sid === mineSid ? ";outline:1px solid #FF5A1F" : "")),
+        miniRect: this.miniRect ? this.miniRect() : "",
         mTipPos: (() => { if (!dTip) return "left:50%;margin-left:-120px"; const off = (dTip.k - 2) * dockW / 5, L = Math.max(-dockW / 2 + 8, Math.min(dockW / 2 - 248, off - 120)); return "left:calc(50% + " + L + "px)"; })(),
         mTipArr: (() => { if (!dTip) return "left:113px;"; const off = (dTip.k - 2) * dockW / 5, L = Math.max(-dockW / 2 + 8, Math.min(dockW / 2 - 248, off - 120)); return "left:" + Math.round(off - L - 7) + "px;"; })(), qFree: at === "free", qHold: at === "hold", qAway: at === "away", qRing: at === "ring", qCode: at === "code", qCancel: at === "cancel", qDur: at === "dur", qCtrl: at === "ctrl", qRooms: at === "rooms",
         onWheel: (e) => { if (S.zoom !== null || Math.abs(e.deltaY) < 12) return; const t = Date.now(); if (this.lw && t - this.lw < 1100) return; this.lw = t; this.go(S.page + (e.deltaY > 0 ? 1 : -1)); },
@@ -1802,7 +1902,7 @@ function makeApp({ html, Component }) {
         d1: S.page === 1 ? "db on" : "db", d2: S.page === 2 ? "db on" : "db", d3: S.page === 3 ? "db on" : "db", d4: S.page === 4 ? "db on" : "db",
         pageNo: "0" + (S.page + 1), ticks: [0, 1, 2, 3, 4].map((i) => "width:8px;height:8px;border:1px solid " + (i === S.page ? "#FF5A1F" : "#55554f") + ";background:" + (i === S.page ? "#FF5A1F" : "transparent")),
         stageStyle: "transform:translateY(calc(var(--H) * -" + S.page + "));transition:transform .62s cubic-bezier(.7,0,.25,1)",
-        g0: G(0), g1: zgrp.n.concat(zgrp.s).some((x) => x.sid === mineSid) ? "g hide" : G(1), g2: G(2), g3: G(3), g4: G(4), w0: W(0), w1: W(1), w2: W(2), w3: W(3), w4: W(4),
+        g0: G(0), g1: mineSid ? "g hide" : G(1), g2: G(2), g3: G(3), g4: G(4), w0: W(0), w1: W(1), w2: W(2), w3: W(3), w4: W(4),
         ascii: this.seaFrame(S.af || 0), sky: this.sky, moon: this.moon,
         nFree: cnt("free"), nIn: cnt("in"), nHold: cnt("hold"), nAway: cnt("away"),
         mini: GROUPS.map((q, gi) => ({ id: q.id, pick: () => this.setState({ zg: gi, zgTouched: true }),
@@ -1812,7 +1912,7 @@ function makeApp({ html, Component }) {
         zg: zgrp.id, zN: zgrp.n.map(zm), zS: zgrp.s.map(zm),
         noSel: !S.sel, hasSel: !!S.sel, selId: sel.sid, selState: sel.offline ? L("OFFLINE", "離線") : NAMES[sel.st], selDev: !!sel.dev, selDevName: sel.dev,
         stChip: "font-size:9px;letter-spacing:.14em;padding:3px 6px;" + (sel.st === "free" ? "background:#E9E8E3;color:#0D0D0E" : sel.st === "away" ? "background:#4D7CFF;color:#fff" : sel.st === "hold" ? "background:#FF5A1F;color:#0D0D0E" : "border:1px solid #55554f"),
-        nearest: () => { const zz2 = GROUPS[zgi], fr = zz2.n.concat(zz2.s).find((x) => x.st === "free") || all.find((x) => x.st === "free"); if (fr) this.setState({ sel: fr.sid, zg: fr.gi, zgTouched: true }); },
+        nearest: () => { const c = this.vpEl && this.pz ? [(this.vpEl.clientWidth / 2 - this.pz.tx) / this.pz.k, (this.vpEl.clientHeight / 2 - this.pz.ty) / this.pz.k] : [600, 300], fr = all.filter((x) => x.st === "free").sort((a, b) => Math.hypot(a.mx - c[0], a.my - c[1]) - Math.hypot(b.mx - c[0], b.my - c[1]))[0]; if (fr) { this.setState({ sel: fr.sid }); this.mapCenter(fr); } },
         canHold, showLock: !!S.sel && !canHold && !selTimer && sel.st !== "fix", showFix: !!S.sel && sel.st === "fix",
         ctlAx: tipOn && tip.at === "ctrl" ? ["left:50px;", "left:172px;", "right:50px;"][tip.k] : "", ctlBx: tipOn && tip.at === "ctrl" ? ["bottom:calc(100% + 14px);left:0", "bottom:calc(100% + 14px);left:0", "bottom:calc(100% + 14px);right:0"][tip.k] : "",
         lockWhy: busy && sel.st === "free" ? L("ONE AT A TIME", "一次只能保留一個") : lim && sel.st === "free" ? L("2 HOLDS / HOUR · ", "一小時限 2 次 · ") + tm(lim) : NAMES[sel.st], holdCls: S.holdP > 0 ? "" : "breath",
