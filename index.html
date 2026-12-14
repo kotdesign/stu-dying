@@ -557,6 +557,49 @@ const HOLD_MSG = () => ({ one: L("ONE AT A TIME", "一次只能保留一個"), l
 const CK_MSG = () => ({ noDevice: L("DESK NOT READY · WAIT", "桌上還沒準備好，等一下"), notHeld: L("HOLD EXPIRED", "保留過期了"), notMine: L("NOT YOUR HOLD", "不是你保留的") });
 const NAMES_EN = { free: "FREE", in: "IN USE", hold: "HELD", away: "AWAY", fix: "OUT OF ORDER" }, NAMES_ZH = { free: "空位", in: "使用中", hold: "保留中", away: "暫離", fix: "故障" };
 const NAMES = new Proxy({}, { get: (_, k) => (ZH ? NAMES_ZH : NAMES_EN)[k] });
+// =====================================================================
+//  ★ 12/15 使用說明書！（選單的書本按鈕）：桌上旋鈕怎麼用
+//  圖示跟桌上 Processing 畫的一樣（Focus.pde 的 fxKnobTurn／fxKnobPress）
+// =====================================================================
+const MAN_OR = "#FF5A1F";
+function pxIcon(html, kind, col) {        // 7×7 像素圖示（跟桌上一樣），放大成 SVG
+  let px = [], or = [];
+  if (kind === "turn") {
+    px = [[2,0],[3,0],[4,0],[1,1],[5,1],[0,2],[6,2],[0,3],[6,3],[0,4],[6,4],[1,5],[5,5],[2,6],[3,6],[4,6],[3,3],[4,2]]; or = [[5,1]];
+  } else {
+    or = [[3,0],[3,1],[1,2],[3,2],[5,2],[2,3],[3,3],[4,3]];
+    px = [[1,5],[2,5],[3,5],[4,5],[5,5],[1,6],[2,6],[3,6],[4,6],[5,6],[2,7],[3,7],[4,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,8]];
+  }
+  const h = kind === "turn" ? 7 : 9;
+  const rects = (a, c) => a.map(([x, y]) => html`<rect x=${x} y=${y} width="1" height="1" fill=${c}></rect>`);
+  return html`<svg viewBox=${"0 0 7 " + h} width="28" height=${28 * h / 7} shape-rendering="crispEdges" aria-hidden="true" style="flex: 0 0 auto">${rects(px, col)}${rects(or, MAN_OR)}</svg>`;
+}
+function manualView(html, M, close) {     // ★ 12/15 精簡版：一個動作一行：圖示＋粗體動作＋一點點說明
+  const ink = "#E9E8E3", mute = "#8b8a85";
+  const ic = (kind, badge) => html`<span style="position: relative; display: inline-flex; flex: 0 0 52px">${kind === "seat" ? seatIcon(html) : pxIcon(html, kind, ink)}${badge ? html`<span class="px8" style=${"position: absolute; left: 30px; bottom: -2px; font-size: 11px; color: " + MAN_OR}>${badge}</span>` : null}</span>`;
+  const row = (kind, badge, act, desc) => html`<div style="display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid #2A2A2D">
+    ${ic(kind, badge)}
+    <span style=${"flex: 0 0 auto; min-width: " + (M ? "78px" : "96px") + "; font-weight: 700"}>${act}</span>
+    <span style=${"color: " + mute}>${desc}</span></div>`;
+  return html`<div role="dialog" aria-label=${L("How to use", "使用說明書")} onClick=${(e) => { if (e.target === e.currentTarget) close(); }}
+    style=${"position: fixed; inset: 0; z-index: 200; background: #0D0D0E; color: " + ink + "; overflow-y: auto; -webkit-overflow-scrolling: touch; font: 15px/1.5 'JetBrains Mono', 'DotGothic16', monospace"}>
+  <div style=${"max-width: 560px; margin: 0 auto; padding: " + (M ? "22px 20px 60px" : "56px 32px 80px") + "; position: relative"}>
+    <button onClick=${close} aria-label=${L("Close", "關閉")} style=${"position: " + (M ? "fixed" : "absolute") + "; top: " + (M ? "10px" : "40px") + "; right: " + (M ? "10px" : "20px") + "; width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center"}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke=${ink} stroke-width="1.8" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg></button>
+    <div class="px8" style=${"font-size: " + (M ? "22px" : "28px") + "; letter-spacing: .04em; color: " + MAN_OR + "; margin-bottom: 18px"}>${L("HOW TO USE!", "使用說明書！")}</div>
+    ${row("turn", "", L("TURN", "轉"), L("±5 min · break ±1 min", "±5 分鐘・休息時 ±1 分"))}
+    ${row("press", "", L("PRESS", "按一下"), L("GO / away / back", "GO／暫離／回來"))}
+    ${row("press", "2s", L("HOLD", "按住"), L("leave", "離開"))}
+    ${row("press", "×5", L("PRESS", "連按"), L("report broken", "報修"))}
+    ${row("seat", "30″", L("STAND UP", "起身"), L("→ away", "→ 暫離"))}
+    <p style=${"margin: 14px 0 0; color: " + mute + "; font-size: 13px"}>${L("Time's up → 5 min break starts by itself", "時間到 → 自動休息 5 分鐘")}</p>
+  </div></div>`;
+}
+function seatIcon(html) {                  // 起身：椅子＋往上的橘色箭頭
+  const c = "#E9E8E3", px = [[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[2,6],[3,6],[4,6],[5,6],[5,7],[5,8]], or = [[4,0],[3,1],[4,1],[5,1],[4,2],[4,3]];
+  const r = (a, col) => a.map(([x, y]) => html`<rect x=${x} y=${y} width="1" height="1" fill=${col}></rect>`);
+  return html`<svg viewBox="0 0 7 9" width="28" height="36" shape-rendering="crispEdges" aria-hidden="true">${r(px, c)}${r(or, MAN_OR)}</svg>`;
+}
 const tm = (ms) => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
 const hmin = (m) => Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") + "′";
 
@@ -574,7 +617,7 @@ ${(V.ticks || []).map((t) => html`<button class=${t.cls} onClick=${t.go} aria-la
 <span>05</span>
 </div>
 <nav style="display: flex; gap: 2px" aria-label="menu">
-<button class="ib" onClick=${V.langToggle} aria-label=${V.langAria} style="width: auto; padding: 0 10px; color: #fff; font: 12px 'JetBrains Mono', 'DotGothic16', monospace; letter-spacing: .06em; gap: 0; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 4px">/</span><span style=${V.lenS}>EN</span></button><button class="ib" onClick=${V.tipReplay} aria-label="新手教學"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button>
+<button class="ib" onClick=${V.langToggle} aria-label=${V.langAria} style="width: auto; padding: 0 10px; color: #fff; font: 12px 'JetBrains Mono', 'DotGothic16', monospace; letter-spacing: .06em; gap: 0; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 4px">/</span><span style=${V.lenS}>EN</span></button><button class="ib" onClick=${V.tipReplay} aria-label="新手教學"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button><button class="ib" onClick=${V.man} aria-label="使用說明書"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"></path></svg></button>
 <button class="ib" onClick=${V.go1} aria-label="座位圖"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg></button>
 <button class="ib" onClick=${V.go2} aria-label="我的座位"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M6 3v9h12V3M4 12h16M6 12v9M18 12v9"></path></svg></button>
 <button class="ib" onClick=${V.go3} aria-label="房間圖鑑"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="14" height="14"></rect><path d="M7 3h14v14M3 17l4-4 4 4 3-3 3 3"></path></svg></button>
@@ -842,7 +885,7 @@ ${(V.ticks || []).map((t) => html`<button class=${t.cls} onClick=${t.go} aria-la
 <span>05</span>
 </div>
 <nav style="display: flex; gap: 2px" aria-label="menu">
-<button class="ib" onClick=${V.langToggle} aria-label=${V.langAria} style="width: auto; padding: 0 10px; color: #fff; font: 12px 'JetBrains Mono', 'DotGothic16', monospace; letter-spacing: .06em; gap: 0; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 4px">/</span><span style=${V.lenS}>EN</span></button><button class="ib" onClick=${V.tipReplay} aria-label="新手教學"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button>
+<button class="ib" onClick=${V.langToggle} aria-label=${V.langAria} style="width: auto; padding: 0 10px; color: #fff; font: 12px 'JetBrains Mono', 'DotGothic16', monospace; letter-spacing: .06em; gap: 0; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 4px">/</span><span style=${V.lenS}>EN</span></button><button class="ib" onClick=${V.tipReplay} aria-label="新手教學"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button><button class="ib" onClick=${V.man} aria-label="使用說明書"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"></path></svg></button>
 <button class="ib" onClick=${V.go1} aria-label="座位圖"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg></button>
 <button class="ib" onClick=${V.go2} aria-label="我的座位"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M6 3v9h12V3M4 12h16M6 12v9M18 12v9"></path></svg></button>
 <button class="ib" onClick=${V.go3} aria-label="房間圖鑑"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="14" height="14"></rect><path d="M7 3h14v14M3 17l4-4 4 4 3-3 3 3"></path></svg></button>
@@ -1104,7 +1147,7 @@ const TPL_M = (V, html) => html`<div class="f M" style="width: 100%; height: var
 <header style="position: absolute; top: 0; left: 0; right: 0; z-index: 30; height: 52px; padding: 0 6px 0 14px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(#0D0D0E 60%, rgba(13,13,14,0))">
 <button onClick=${V.go0} style="display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .1em; border: 0; background: transparent; padding: 0; cursor: pointer"><svg viewBox="0 0 12 10" width="20" height="17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#E9E8E3" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#0D0D0E" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>STU—DYING</button>
 <span style="display: flex; align-items: center; gap: 5px"><span class="lbl" style="margin-right: 4px">${V.pageNo}/05</span>${(V.ticks || []).map((t) => html`<span style=${t}></span>`)}</span>
-<button class="db" onClick=${V.langToggle} aria-label=${V.langAria} style="height: 44px; padding: 0 8px; color: #E9E8E3; font: 11px 'JetBrains Mono', 'DotGothic16', monospace; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 3px">/</span><span style=${V.lenS}>EN</span></button><button class="db" onClick=${V.tipReplay} aria-label="新手教學" style="width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C7B76" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button>
+<button class="db" onClick=${V.langToggle} aria-label=${V.langAria} style="height: 44px; padding: 0 8px; color: #E9E8E3; font: 11px 'JetBrains Mono', 'DotGothic16', monospace; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 3px">/</span><span style=${V.lenS}>EN</span></button><button class="db" onClick=${V.tipReplay} aria-label="新手教學" style="width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C7B76" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button><button class="db" onClick=${V.man} aria-label="使用說明書" style="width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C7B76" stroke-width="1.6" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"></path></svg></button>
 </header>
 
 <div style=${V.stageStyle}>
@@ -1314,7 +1357,7 @@ const TPL_M_ZH = (V, html) => html`<div class="f M" style="width: 100%; height: 
 <header style="position: absolute; top: 0; left: 0; right: 0; z-index: 30; height: 52px; padding: 0 6px 0 14px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(#0D0D0E 60%, rgba(13,13,14,0))">
 <button onClick=${V.go0} style="display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .1em; border: 0; background: transparent; padding: 0; cursor: pointer"><svg viewBox="0 0 12 10" width="20" height="17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#E9E8E3" d="M4 0h4v1H4zM2 1h8v1H2zM1 2h10v7H1zM1 9h3v1H1zM5 9h2v1H5zM8 9h3v1H8z"></path><path fill="#0D0D0E" d="M3 4h1v2H3zM8 4h1v2H8z"></path></svg>STU—DYING</button>
 <span style="display: flex; align-items: center; gap: 5px"><span class="lbl" style="margin-right: 4px">${V.pageNo}/05</span>${(V.ticks || []).map((t) => html`<span style=${t}></span>`)}</span>
-<button class="db" onClick=${V.langToggle} aria-label=${V.langAria} style="height: 44px; padding: 0 8px; color: #E9E8E3; font: 11px 'JetBrains Mono', 'DotGothic16', monospace; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 3px">/</span><span style=${V.lenS}>EN</span></button><button class="db" onClick=${V.tipReplay} aria-label="新手教學" style="width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C7B76" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button>
+<button class="db" onClick=${V.langToggle} aria-label=${V.langAria} style="height: 44px; padding: 0 8px; color: #E9E8E3; font: 11px 'JetBrains Mono', 'DotGothic16', monospace; display: flex; align-items: center"><span style=${V.lzS}>中</span><span style="opacity: .38; padding: 0 3px">/</span><span style=${V.lenS}>EN</span></button><button class="db" onClick=${V.tipReplay} aria-label="新手教學" style="width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C7B76" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"></path></svg></button><button class="db" onClick=${V.man} aria-label="使用說明書" style="width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C7B76" stroke-width="1.6" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"></path></svg></button>
 </header>
 
 <div style=${V.stageStyle}>
@@ -1688,7 +1731,7 @@ function makeApp({ html, Component }) {
       const c = col.filter((x) => x.i === z).pop() || {}, m = c.m || 0;
       return { zUrl: this.rooms[z].url, zName: this.rooms[z].name, zDate: c.d || "", zSeat: c.s || "", zMin: Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") + "'" };
     }
-    render() { return (ZH ? TPL_D_ZH : TPL_D)(this.renderVals(), html); }
+    render() { const V = this.renderVals(); V.man = () => this.setState({ man: true }); return [(ZH ? TPL_D_ZH : TPL_D)(V, html), this.state.man ? manualView(html, false, () => this.setState({ man: false })) : null]; }   // ★ 12/15 使用說明書
     renderVals() {
       const S = this.state, all = SEATS, { hold: H, sess: SS } = mine();
       const cnt = (st) => all.filter((x) => x.st === st).length;
@@ -1842,7 +1885,7 @@ function makeApp({ html, Component }) {
         out.push(a); }
       return out.join("\n");
     }
-    render() { return (ZH ? TPL_M_ZH : TPL_M)(this.renderVals(), html); }
+    render() { const V = this.renderVals(); V.man = () => this.setState({ man: true }); return [(ZH ? TPL_M_ZH : TPL_M)(V, html), this.state.man ? manualView(html, true, () => this.setState({ man: false })) : null]; }   // ★ 12/15 使用說明書
     renderVals() {
       const S = this.state, all = SEATS, cnt = (st) => all.filter((x) => x.st === st).length, { hold: H, sess: SS } = mine();
       const lim = holdWait(), sel = bySid(S.sel) || { sid: "", st: "free", dev: "" }, busy = !!(H || SS), canHold = !!S.sel && sel.st === "free" && !busy && !lim;
