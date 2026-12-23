@@ -383,8 +383,15 @@ function stateOf(id) {
 function focusOf(id) {
   const dev = (seats[id] || {}).device || {};
   if (isReal(id) && !DEMO) return { phase: dev.fphase || "run", goal: dev.fgoal | 0, left: dev.fleft | 0, studied: dev.studied | 0 };
-  const el = dev.since ? Math.max(0, (now() - dev.since) / 60000) : 0, g = dev.fgoal | 0, r = dev.fstart ? (now() - dev.fstart) / 60000 : el;
+  const ck = simClock(dev, now()), el = ck.el / 60000, g = dev.fgoal | 0, r = ck.r / 60000;   // ★ 12/24 暫離時暫停
   return { phase: g && r >= g ? "done" : "run", goal: g, left: g ? Math.max(0, Math.ceil(g - r)) : 0, studied: Math.floor(el) };
+}
+// ★ 12/24 模擬座位的「有在讀」時鐘：暫離的時間不算（paused＝之前暫離加起來的毫秒、awayAt＝這次暫離開始、fpz＝選時長那時的 paused）
+function pausedNow(dev, t) { return (dev.paused || 0) + (dev.away && dev.awayAt ? Math.max(0, t - dev.awayAt) : 0); }
+function simClock(dev, t) {
+  const pz = pausedNow(dev, t), el = dev.since ? Math.max(0, t - dev.since - pz) : 0;
+  const r = dev.fstart ? Math.max(0, t - dev.fstart - (pz - (dev.fpz || 0))) : el;
+  return { el, r };
 }
 // ★ 12/24 秒數版（讓數字每秒跑動）：模擬座位用報到／選時長的時間精確算；座位 A 由 Processing 傳分鐘（fleft 無條件進位、studied 無條件捨去），
 //   網站記下數字變動的時刻，中間的秒數自己補
@@ -392,12 +399,13 @@ const _fsTrack = {};
 function fSec(id) {
   const dev = (seats[id] || {}).device || {}, t = now();
   if (!(isReal(id) && !DEMO)) {
-    const el = dev.since ? Math.max(0, (t - dev.since) / 1000) : 0, g = (dev.fgoal | 0) * 60, r = dev.fstart ? Math.max(0, (t - dev.fstart) / 1000) : el;
+    const ck = simClock(dev, t), el = ck.el / 1000, g = (dev.fgoal | 0) * 60, r = ck.r / 1000;
     return { left: g ? Math.max(0, Math.ceil(g - r)) : 0, studied: Math.floor(el) };
   }
   const f = focusOf(id), tr = _fsTrack[id] || (_fsTrack[id] = {});
   if (tr.l !== f.left) { tr.l = f.left; tr.la = t; }
   if (tr.s !== f.studied) { tr.s = f.studied; tr.sa = t; }
+  if (stateOf(id).st === "away") { tr.la = tr.sa = t; return { left: f.left * 60, studied: f.studied * 60 }; }   // ★ 12/24 座位 A 暫離：停在 Processing 給的數字
   const dl = Math.min(59, Math.floor((t - tr.la) / 1000)), ds = Math.min(59, Math.floor((t - tr.sa) / 1000));
   return { left: Math.max(0, f.left * 60 - (f.left > 0 ? dl : 0)), studied: f.studied * 60 + ds };
 }
@@ -514,12 +522,14 @@ function makeApi(db) {
     },
     // ★ 讀多久（25／50／90／0＝不計時）：座位 A 寫 cmd，Processing 的 fbApplyCmd 讀到就換；模擬座位直接改
     async setGoal(id, g) {
-      if (simDesk(id)) await db.update(`seats/${id}/device`, { fgoal: g, fstart: db.TS });
+      if (simDesk(id)) await db.update(`seats/${id}/device`, { fgoal: g, fstart: now(), fpz: pausedNow((seats[id] || {}).device || {}, now()) });   // ★ 12/24 fpz：選時長那時已暫離多久
       else await db.set(`seats/${id}/cmd`, { goal: g, at: db.TS, by: uid });
     },
     // ★ 暫離／回來：座位 A ＝ 旋鈕按一下；模擬座位直接改（暫離最多 60 分）
     async brb(id, on) {
-      if (simDesk(id)) await db.update(`seats/${id}/device`, { away: on, awayUntil: on ? now() + AWAY_MAX_MINUTES * 60000 : null, awayLeft: null, why: on ? "brb" : null });
+      if (simDesk(id)) { const d = (seats[id] || {}).device || {}, t = now();   // ★ 12/24 暫離時專注時間暫停：記下暫離開始，回來時把這段加進 paused
+        await db.update(`seats/${id}/device`, { away: on, awayUntil: on ? t + AWAY_MAX_MINUTES * 60000 : null, awayLeft: null, why: on ? "brb" : null,
+          awayAt: on ? (d.away && d.awayAt ? d.awayAt : t) : null, paused: on ? (d.paused || 0) : pausedNow(d, t) }); }
       else await db.set(`seats/${id}/cmd`, on ? { brb: true, at: db.TS, by: uid } : { back: true, at: db.TS, by: uid });
     },
     async setMin(key, m) { if (key) await db.update(`collections/${uid}/${key}`, { min: m }); },
