@@ -266,6 +266,10 @@ body.screen .lg-page{min-height:100vh;box-sizing:border-box;display:flex;align-i
 .scr .bar{height:10px;margin:14px auto 8px;max-width:520px;background:#1c1c1f}.scr .bar i{display:block;height:100%;background:#FF5A1F}
 .scr .hint{color:#B8B7B1;font-size:13px;font-family:'JetBrains Mono','Noto Sans TC',monospace}
 .scr .clock{font-size:clamp(56px,18vw,140px);letter-spacing:.06em}
+/* ★ 12/24 觸控螢幕長按：不跳出 iOS／iPadOS 的圖片選單（儲存到照片…）、不反白選字、不拖曳圖片 */
+img{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none}
+button,.M,.D{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
 </style>
 </head>
 <body>
@@ -382,7 +386,24 @@ function focusOf(id) {
   const el = dev.since ? Math.max(0, (now() - dev.since) / 60000) : 0, g = dev.fgoal | 0, r = dev.fstart ? (now() - dev.fstart) / 60000 : el;
   return { phase: g && r >= g ? "done" : "run", goal: g, left: g ? Math.max(0, Math.ceil(g - r)) : 0, studied: Math.floor(el) };
 }
+// ★ 12/24 秒數版（讓數字每秒跑動）：模擬座位用報到／選時長的時間精確算；座位 A 由 Processing 傳分鐘（fleft 無條件進位、studied 無條件捨去），
+//   網站記下數字變動的時刻，中間的秒數自己補
+const _fsTrack = {};
+function fSec(id) {
+  const dev = (seats[id] || {}).device || {}, t = now();
+  if (!(isReal(id) && !DEMO)) {
+    const el = dev.since ? Math.max(0, (t - dev.since) / 1000) : 0, g = (dev.fgoal | 0) * 60, r = dev.fstart ? Math.max(0, (t - dev.fstart) / 1000) : el;
+    return { left: g ? Math.max(0, Math.ceil(g - r)) : 0, studied: Math.floor(el) };
+  }
+  const f = focusOf(id), tr = _fsTrack[id] || (_fsTrack[id] = {});
+  if (tr.l !== f.left) { tr.l = f.left; tr.la = t; }
+  if (tr.s !== f.studied) { tr.s = f.studied; tr.sa = t; }
+  const dl = Math.min(59, Math.floor((t - tr.la) / 1000)), ds = Math.min(59, Math.floor((t - tr.sa) / 1000));
+  return { left: Math.max(0, f.left * 60 - (f.left > 0 ? dl : 0)), studied: f.studied * 60 + ds };
+}
+const clk = (sec) => { sec = Math.max(0, sec | 0); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, ss = String(sec % 60).padStart(2, "0"); return h ? h + ":" + String(m).padStart(2, "0") + ":" + ss : m + ":" + ss; };
 
+addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest("img, button, svg, .M, .D")) e.preventDefault(); });   // ★ 12/24
 // ---------- 這支手機的使用紀錄（保留 → 報到 → 入住），存在手機 ----------
 const ls = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -1796,7 +1817,7 @@ function makeApp({ html, Component }) {
         roomUrl: SS ? this.rooms[SS.room].url : "", roomName: SS ? this.rooms[SS.room].name : "",
         revCls: S.reveal === 1 ? "dots dec" : "", revNew: !!SS && S.reveal > 0 && got.filter((i) => i === SS.room).length === 1,
         segs: Array.from({ length: 25 }, (_, i) => (i < Math.round(sv.prog * 25) ? "sg on" : "sg")),
-        elapsed: SS ? Math.floor(SS.f.studied / 60) + ":" + String(SS.f.studied % 60).padStart(2, "0") : "0:00",
+        elapsed: SS ? (() => { const fs = fSec(SS.id); return SS.f.goal && SS.f.phase !== "done" ? clk(fs.left) : clk(fs.studied); })() : "0:00",   // ★ 12/24 每秒跑
         durs: hs.durs.map((d) => ({ t: d.t, cls: d.on ? "ch on" : "ch", pick: d.pick })),
         brbCls: sv.away ? "cb on" : "cb", brbTxt: sv.away ? L("BACK", "回來") : L("BRB", "暫離"), brb: hs.brb,
         leaveCls: S.leaveArm ? "cb arm" : "cb", leaveTxt: S.leaveArm ? "?" : "LEAVE", leave: hs.leave,
@@ -1986,7 +2007,7 @@ function makeApp({ html, Component }) {
         keys: [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["", ""], ["0", "+"], ["<", ""]].map(([t, sub]) => ({ t: t === "<" ? "⌫" : t, sub, label: t === "<" ? "刪除" : t || "空白", cls: t ? "key" : "key fn", press: () => t && this.key(t) })),
         roomUrl: SS ? this.rooms[SS.room].url : "", roomName: SS ? this.rooms[SS.room].name : "",
         phaseLbl: sv.away ? L("AWAY · BACK IN", "暫離 · 回來倒數") : f.phase === "setup" ? L("HOW LONG? · DESK", "要讀多久？") : f.phase === "done" ? L("DONE · STUDIED", "完成 · 已讀") : sv.goal ? L("FOCUS · LEFT", "專注 · 剩下") : L("FREE · STUDIED", "不計時 · 已讀"),
-        phaseNum: sv.away && SS ? tm(Math.max(0, SS.awayEnd - now())) : f.phase === "setup" ? (sv.goal || "∞") + "′" : f.phase !== "done" && sv.goal ? (f.goal === sv.goal ? f.left : sv.goal) + "′" : f.studied + "′",
+        phaseNum: sv.away && SS ? tm(Math.max(0, SS.awayEnd - now())) : f.phase === "setup" ? (sv.goal || "∞") + "′" : f.phase !== "done" && sv.goal ? (f.goal === sv.goal && SS ? clk(fSec(SS.id).left) : sv.goal + "′") : SS ? clk(fSec(SS.id).studied) : f.studied + "′",   // ★ 12/24 每秒跑
         segs: Array.from({ length: 20 }, (_, i) => "flex:1;height:14px;background:" + (i < Math.round(sv.prog * 20) ? "#FFD23F;box-shadow:0 0 6px rgba(255,210,63,.5)" : "#1c1c1f")),
         durs: hs.durs.map((d) => ({ t: d.t, cls: d.on ? "on" : "", pick: d.pick })),
         segI: "left:calc(3px + " + Math.max(0, [25, 50, 90, 0].indexOf(sv.goal)) + " * (25% - 1.5px))" + ([25, 50, 90, 0].includes(sv.goal) ? "" : ";opacity:0"),
